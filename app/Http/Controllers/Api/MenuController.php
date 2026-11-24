@@ -132,6 +132,7 @@ class MenuController extends Controller
         $item = MenuItem::create([
             'id' => (string) Str::uuid(),
             'restaurant_id' => $request->user()->restaurant_id,
+            'category_id' => $request->category_id,
              'name' => $request->name,
             'description' => $request->description,
             'image' => $imagePath,
