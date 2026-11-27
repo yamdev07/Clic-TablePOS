@@ -20,7 +20,7 @@ class PaymentController extends Controller
 {
     private const COLLECT_ROLES = ['admin', 'manager', 'cashier'];
 
-    private const METHODS = ['cash', 'mobile_money'];
+      private const METHODS = ['cash', 'card', 'mobile_money'];
 
     private const OPERATOR_LABELS = [
         'mtn_momo' => 'MTN MoMo',
@@ -84,9 +84,9 @@ class PaymentController extends Controller
                 $this->refuse("Cette commande est déjà dans une demande d'encaissement en attente.");
             }
 
-            // Espèces : le client peut donner plus que le dû (la monnaie est rendue). Mobile Money : jamais plus que le dû.
+             // Espèces : le client peut donner plus que le dû (la monnaie est rendue). Carte et Mobile Money : jamais plus que le dû.
             $amountToRecord = $validated['amount'];
-            if ($isMobileMoney && $amountToRecord > $locked->due_amount) {
+            if ($validated['method'] !== 'cash' && $amountToRecord > $locked->due_amount) {
                 $this->refuse('Le montant dépasse le montant dû', ['due_amount' => $locked->due_amount]);
             }
             if ($amountToRecord > $locked->due_amount) {
@@ -141,9 +141,11 @@ class PaymentController extends Controller
             return $payment;
         });
 
-        $label = $isMobileMoney
-            ? 'Mobile Money ('.self::OPERATOR_LABELS[$payment->operator].')'
-            : 'Espèces';
+              $label = match ($payment->method) {
+            'mobile_money' => 'Mobile Money ('.self::OPERATOR_LABELS[$payment->operator].')',
+            'card' => 'Carte bancaire',
+            default => 'Espèces',
+        };
 
         LogService::log($request, 'payment.processed',
             "Paiement de {$payment->amount} FCFA ({$label}) — commande #{$order->order_number}",

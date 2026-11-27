@@ -47,7 +47,8 @@ class CashController extends Controller
 
         $byMethod = [
             'cash' => (int) $payments->where('method', 'cash')->sum('amount'),
-            'mobile_money' => (int) $payments->where('method', 'mobile_money')->sum('amount'),
+             'mobile_money' => (int) $payments->where('method', 'mobile_money')->sum('amount'),
+            'card' => (int) $payments->where('method', 'card')->sum('amount'),
         ];
 
         $byOperator = [];

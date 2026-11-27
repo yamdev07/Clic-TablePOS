@@ -215,7 +215,8 @@ class ZReportTest extends TestCase
         $data = $this->getJson('/api/stats/z-report')->assertOk()->json();
         $breakdown = collect($data['payment_breakdown'])->keyBy('key');
 
-        $this->assertCount(4, $breakdown);
+              $this->assertCount(5, $breakdown);
+                      $this->assertSame(0, $breakdown['card']['amount']);
         $this->assertSame(1230, $breakdown['cash']['amount']);
         $this->assertSame(1, $breakdown['cash']['count']);
         $this->assertSame('Espèces', $breakdown['cash']['label']);

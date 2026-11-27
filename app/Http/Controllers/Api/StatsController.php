@@ -149,12 +149,16 @@ class StatsController extends Controller
             'mtn_momo' => ['key' => 'mtn_momo', 'label' => 'MTN MoMo', 'amount' => 0, 'count' => 0],
             'moov_money' => ['key' => 'moov_money', 'label' => 'Moov Money', 'amount' => 0, 'count' => 0],
             'celtiis_cash' => ['key' => 'celtiis_cash', 'label' => 'Celtiis Cash', 'amount' => 0, 'count' => 0],
+            'card' => ['key' => 'card', 'label' => 'Carte bancaire', 'amount' => 0, 'count' => 0],
         ];
 
         foreach ($payments as $payment) {
             if ($payment->method === 'cash') {
                 $breakdown['cash']['amount'] += (int) $payment->amount;
                 $breakdown['cash']['count']++;
+                  } elseif ($payment->method === 'card') {
+                $breakdown['card']['amount'] += (int) $payment->amount;
+                $breakdown['card']['count']++;
             } elseif ($payment->method === 'mobile_money' && isset($breakdown[$payment->operator])) {
                 $breakdown[$payment->operator]['amount'] += (int) $payment->amount;
                 $breakdown[$payment->operator]['count']++;

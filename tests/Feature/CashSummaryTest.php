@@ -247,7 +247,7 @@ class CashSummaryTest extends TestCase
         $this->assertSame(0, $data['revenue_today']);
         $this->assertSame(0, $data['collected_today']);
         $this->assertSame(0, $data['pending_amount']);
-        $this->assertSame(['cash' => 0, 'mobile_money' => 0], $data['collected_by_method']);
+              $this->assertSame(['cash' => 0, 'mobile_money' => 0, 'card' => 0], $data['collected_by_method']);
         $this->assertSame([
             'mtn_momo' => 0,
             'moov_money' => 0,

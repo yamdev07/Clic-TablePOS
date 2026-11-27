@@ -161,12 +161,12 @@ class PaymentRulesTest extends TestCase
         ]);
     }
 
-    public function test_only_cash_and_mobile_money_are_accepted(): void
+    public function test_only_cash_card_and_mobile_money_are_accepted(): void
     {
         $this->actingAsRole('cashier');
         $order = $this->servedOrder();
 
-        foreach (['card', 'wave', 'orange_money', 'free_money', 'cheque'] as $method) {
+        foreach (['wave', 'orange_money', 'free_money', 'cheque'] as $method) {
             $this->pay($order, ['method' => $method, 'reference' => 'X'])->assertStatus(422);
         }
 

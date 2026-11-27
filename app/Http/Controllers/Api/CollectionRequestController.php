@@ -327,7 +327,8 @@ class CollectionRequestController extends Controller
                     'amount' => $order->due_amount,
                     'method' => $locked->method,
                     'operator' => $isMobileMoney ? $locked->operator : null,
-                    'reference' => $isMobileMoney ? $validated['reference'] : null,
+                    // Mobile Money : référence obligatoire. Carte : numéro du ticket TPE, facultatif.
+                    'reference' => ($isMobileMoney || $locked->method === 'card') ? ($validated['reference'] ?? null) : null,
                     'transaction_data' => [
                         'receipt_confirmed_at' => now()->toIso8601String(),
                         'collection_request_id' => $locked->id,

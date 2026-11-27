@@ -25,16 +25,17 @@ class PaymentsHistoryController extends Controller
         );
 
         $validated = $request->validate([
-            'method' => ['nullable', Rule::in(['cash', 'mobile_money'])],
+            'method' => ['nullable', Rule::in(['cash', 'card', 'mobile_money'])],
             'operator' => ['nullable', Rule::in(self::OPERATORS)],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
             'per_page' => ['nullable', 'integer', 'min:1'],
         ]);
 
-        if (isset($validated['operator']) && ($validated['method'] ?? null) === 'cash') {
+         $requestedMethod = $validated['method'] ?? null;
+        if (isset($validated['operator']) && in_array($requestedMethod, ['cash', 'card'], true)) {
             throw ValidationException::withMessages([
-                'operator' => 'Un opérateur Mobile Money ne peut pas être filtré avec method=cash.',
+                'operator' => "Un opérateur Mobile Money ne peut pas être filtré avec method={$requestedMethod}.",
             ]);
         }
 
