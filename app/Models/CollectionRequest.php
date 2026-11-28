@@ -12,7 +12,7 @@ class CollectionRequest extends Model
 
     public const STATUSES = ['pending', 'validated', 'cancelled'];
 
-    public const METHODS = ['cash', 'mobile_money'];
+  public const METHODS = ['cash', 'mobile_money', 'card'];
 
     public $incrementing = false;
 
