@@ -1,7 +1,7 @@
 <?php
 
 namespace App\Http\Controllers\Api;
-
+use App\Events\CashUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\CashSession;
 use App\Models\Order;
@@ -151,7 +151,8 @@ class PaymentController extends Controller
             "Paiement de {$payment->amount} FCFA ({$label}) — commande #{$order->order_number}",
             'payment', $payment->id,
             [], ['amount' => $payment->amount, 'method' => $payment->method, 'operator' => $payment->operator]);
-        Cache::forget("stats_{$restaurantId}");
+           Cache::forget("stats_{$restaurantId}");
+        CashUpdated::notify($restaurantId, 'payment.processed');
 
         return response()->json($payment, 201);
     }

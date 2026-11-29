@@ -47,7 +47,7 @@ class CashController extends Controller
 
         $byMethod = [
             'cash' => (int) $payments->where('method', 'cash')->sum('amount'),
-             'mobile_money' => (int) $payments->where('method', 'mobile_money')->sum('amount'),
+            'mobile_money' => (int) $payments->where('method', 'mobile_money')->sum('amount'),
             'card' => (int) $payments->where('method', 'card')->sum('amount'),
         ];
 
@@ -65,6 +65,23 @@ class CashController extends Controller
             ->where('due_amount', '>', 0)
             ->sum('due_amount');
 
+        // Commandes envoyées en cuisine et non annulées : un brouillon n'est ni une vente ni une dette
+        $sentOrders = fn () => Order::where('restaurant_id', $restaurantId)
+            ->where('status', '!=', 'cancelled')
+            ->where(fn ($q) => $q->where('status', '!=', 'open')->orWhereNotNull('confirmed_at'));
+
+        // Ventes du jour : commandes créées aujourd'hui
+        $salesQuery = $sentOrders()->whereBetween('created_at', [$fromUtc, $toUtc]);
+        $salesToday = (int) (clone $salesQuery)->sum('total');
+        $ordersTodayCount = (clone $salesQuery)->count();
+
+        // À encaisser : commandes non soldées, quelle que soit leur date
+        $openQuery = $sentOrders()
+            ->whereIn('status', ['open', 'in_progress', 'ready', 'served'])
+            ->where('due_amount', '>', 0);
+        $openOrdersCount = (clone $openQuery)->count();
+        $openOrdersAmount = (int) (clone $openQuery)->sum('due_amount');
+
         return response()->json([
             'date' => $localNow->toDateString(),
             'period' => [
@@ -77,6 +94,10 @@ class CashController extends Controller
             'collected_by_method' => $byMethod,
             'collected_by_operator' => $byOperator,
             'payments_count' => $paymentsCount,
+            'sales_today' => $salesToday,
+            'orders_today_count' => $ordersTodayCount,
+            'open_orders_count' => $openOrdersCount,
+            'open_orders_amount' => $openOrdersAmount,
         ]);
     }
 }

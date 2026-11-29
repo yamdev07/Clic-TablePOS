@@ -51,7 +51,12 @@ class PaymentsHistoryController extends Controller
         $query = Payment::query()
             ->whereHas('order', fn ($q) => $q->where('restaurant_id', $restaurantId))
             ->where('status', 'completed')
-            ->with(['order:id,order_number,restaurant_id', 'user:id,name']);
+                       ->with([
+                'order:id,order_number,restaurant_id,table_id,user_id,created_at',
+                'order.table:id,number',
+                'order.user:id,name',
+                'user:id,name',
+            ]);
 
         if ($method !== null) {
             $query->where('method', $method);
@@ -107,9 +112,13 @@ class PaymentsHistoryController extends Controller
             'reference' => $p->reference,
             'cashier' => $p->user ? ['id' => $p->user->id, 'name' => $p->user->name] : null,
             'created_at' => $p->created_at?->toIso8601String(),
+            'table_number' => $p->order?->table?->number,
+            'waiter_name' => $p->order?->user?->name,
+            'order_created_at' => $p->order?->created_at?->toIso8601String(),
             'orders' => [[
                 'order_id' => $p->order_id,
                 'order_number' => $p->order?->order_number,
+                'table_number' => $p->order?->table?->number,
                 'amount' => (int) $p->amount,
             ]],
         ];
@@ -129,10 +138,14 @@ class PaymentsHistoryController extends Controller
             'operator' => $first->operator,
             'reference' => $first->reference,
             'cashier' => $first->user ? ['id' => $first->user->id, 'name' => $first->user->name] : null,
-            'created_at' => $first->created_at?->toIso8601String(),
+             'created_at' => $first->created_at?->toIso8601String(),
+            'table_number' => $first->order?->table?->number,
+            'waiter_name' => $first->order?->user?->name,
+            'order_created_at' => $first->order?->created_at?->toIso8601String(),
             'orders' => $groupPayments->map(fn ($p) => [
                 'order_id' => $p->order_id,
                 'order_number' => $p->order?->order_number,
+                'table_number' => $p->order?->table?->number,
                 'amount' => (int) $p->amount,
             ])->values()->all(),
         ];

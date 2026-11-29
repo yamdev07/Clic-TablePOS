@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Events\CashUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\CollectionRequest;
 use App\Models\Order;
@@ -176,10 +177,8 @@ class CollectionRequestController extends Controller
 
         $collectionRequest->load(['orders', 'table:id,number', 'requester:id,name']);
 
-        LogService::log($request, 'collection_request.created',
-            "Demande d'encaissement créée — table #{$collectionRequest->table_id}",
-            'collection_request', $collectionRequest->id,
-            [], ['method' => $collectionRequest->method, 'operator' => $collectionRequest->operator]);
+
+        CashUpdated::notify($restaurantId, 'collection_request.created');
 
         return response()->json($this->serialize($collectionRequest), 201);
     }
@@ -222,9 +221,8 @@ class CollectionRequestController extends Controller
 
         $collectionRequest->refresh()->load(['orders', 'table:id,number', 'requester:id,name']);
 
-        LogService::log($request, 'collection_request.cancelled',
-            "Demande d'encaissement annulée — table #{$collectionRequest->table_id}",
-            'collection_request', $collectionRequest->id);
+
+        CashUpdated::notify($collectionRequest->restaurant_id, 'collection_request.cancelled');
 
         return response()->json($this->serialize($collectionRequest));
     }
@@ -356,10 +354,8 @@ class CollectionRequestController extends Controller
 
         $collectionRequest->refresh()->load(['orders', 'table:id,number', 'requester:id,name']);
 
-        LogService::log($request, 'collection_request.validated',
-            "Demande d'encaissement validée — table #{$collectionRequest->table_id}",
-            'collection_request', $collectionRequest->id,
-            [], ['method' => $collectionRequest->method, 'operator' => $collectionRequest->operator]);
+
+        CashUpdated::notify($restaurantId, 'collection_request.validated');
 
         return response()->json($this->serialize($collectionRequest));
     }

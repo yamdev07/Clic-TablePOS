@@ -58,14 +58,28 @@ class OrderController extends Controller
         }
     }
 
+    private const LIST_STATUSES = ['open', 'in_progress', 'ready', 'served', 'paid', 'cancelled'];
+
     public function index(Request $request)
     {
+        // Filtre facultatif : ?status=served,ready
+        $statuses = array_values(array_unique(array_filter(
+            array_map('trim', explode(',', (string) $request->query('status', '')))
+        )));
+        $unknown = array_diff($statuses, self::LIST_STATUSES);
+        if ($unknown !== []) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'status' => 'Statut inconnu : '.implode(', ', $unknown).'.',
+            ]);
+        }
+
         $orders = Order::with([
             'table:id,number,capacity',
             'user:id,name,role',
             'items:id,order_id,menu_item_id,item_name,quantity,unit_price,total_price,kitchen_status,out_of_stock_at',
         ])
             ->where('restaurant_id', $request->user()->restaurant_id)
+            ->when($statuses !== [], fn ($query) => $query->whereIn('status', $statuses))
             ->orderBy('created_at', 'desc')
             ->paginate(30);
 
