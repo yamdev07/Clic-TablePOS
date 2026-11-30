@@ -117,6 +117,7 @@ Route::middleware(['auth:sanctum', 'active', 'tenant'])->group(function () {
     Route::post('/cash/registers', [CashRegisterController::class, 'store']);
     Route::patch('/cash/registers/{register}', [CashRegisterController::class, 'update']);
     Route::delete('/cash/registers/{register}', [CashRegisterController::class, 'destroy']);
+        Route::get('/cash/registers/{register}/sessions', [CashRegisterController::class, 'sessions']);
 
     // Caisse — sessions
     Route::post('/cash/sessions/open', [CashSessionController::class, 'open']);
