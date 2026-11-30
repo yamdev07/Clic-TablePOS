@@ -36,6 +36,7 @@ class CashSessionController extends Controller
         $validated = $request->validate([
             'cash_register_id' => 'required|uuid',
             'opening_balance' => 'required|integer|min:0',
+            'opening_note' => 'nullable|string|max:500',
         ]);
 
         // Vérifier que la caisse appartient au restaurant
@@ -63,6 +64,7 @@ class CashSessionController extends Controller
             'cash_register_id' => $register->id,
             'status' => 'open',
             'opening_balance' => $validated['opening_balance'],
+            'opening_note' => $validated['opening_note'] ?? null,
             'opened_by' => $request->user()->id,
             'opened_at' => now(),
         ]);
@@ -89,6 +91,7 @@ class CashSessionController extends Controller
 
         $validated = $request->validate([
             'closing_balance' => 'required|integer|min:0',
+            'closing_note' => 'nullable|string|max:500',
         ]);
 
         $closed = DB::transaction(function () use ($session, $validated, $request) {
@@ -101,6 +104,7 @@ class CashSessionController extends Controller
                 'status' => 'closed',
                 'expected_balance' => $expected,
                 'closing_balance' => $validated['closing_balance'],
+                'closing_note' => $validated['closing_note'] ?? null,
                 'difference' => $difference,
                 'closed_by' => $request->user()->id,
                 'closed_at' => now(),
@@ -242,10 +246,15 @@ class CashSessionController extends Controller
 
         return [
             'session_id' => $session->id,
+            'code' => $session->code,
             'status' => $session->status,
+            'opening_note' => $session->opening_note,
+            'closing_note' => $session->closing_note,
             'cash_register' => $session->cashRegister ? [
                 'id' => $session->cashRegister->id,
                 'name' => $session->cashRegister->name,
+                'code' => $session->cashRegister->code,
+                'location' => $session->cashRegister->location,
             ] : null,
             'opened_at' => $session->opened_at?->toIso8601String(),
             'closed_at' => $session->closed_at?->toIso8601String(),
