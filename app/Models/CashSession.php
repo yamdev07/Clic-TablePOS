@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -15,7 +16,8 @@ class CashSession extends Model
     protected $keyType = 'string';
 
     protected $fillable = [
-        'id', 'cash_register_id', 'status', 'opening_balance', 'opened_by', 'opened_at',
+        'id', 'cash_register_id', 'code', 'status', 'opening_balance', 'opened_by', 'opened_at',
+        'opening_note', 'closing_note',
         'expected_balance', 'closing_balance', 'difference', 'report_snapshot', 'closed_by', 'closed_at',
     ];
 
@@ -37,7 +39,25 @@ class CashSession extends Model
             if (empty($session->id)) {
                 $session->id = (string) Str::uuid();
             }
+            if (empty($session->code)) {
+                $session->code = static::nextCode((string) $session->cash_register_id);
+            }
         });
+    }
+
+    /** SC-AAAAMMJJ-NNN : séquence par restaurant et par jour (jour du restaurant, Africa/Porto-Novo). */
+    public static function nextCode(string $registerId): string
+    {
+        $restaurantId = CashRegister::whereKey($registerId)->value('restaurant_id');
+        $prefix = 'SC-'.Carbon::now('Africa/Porto-Novo')->format('Ymd').'-';
+
+        $max = static::whereHas('cashRegister', fn ($q) => $q->where('restaurant_id', $restaurantId))
+            ->where('code', 'like', $prefix.'%')
+            ->pluck('code')
+            ->map(fn ($code) => (int) substr((string) $code, strlen($prefix)))
+            ->max() ?? 0;
+
+        return $prefix.str_pad((string) ($max + 1), 3, '0', STR_PAD_LEFT);
     }
 
     public function cashRegister()
@@ -68,6 +88,21 @@ class CashSession extends Model
     public function movements()
     {
         return $this->hasMany(CashMovement::class);
+    }
+
+    /** Chiffres de la session : espèces encaissées, apports, retraits et solde théorique. */
+    public function totals(): array
+    {
+        $cash = (int) $this->payments()->where('method', 'cash')->where('status', 'completed')->sum('amount');
+        $in = (int) $this->movements()->where('type', 'in')->sum('amount');
+        $out = (int) $this->movements()->where('type', 'out')->sum('amount');
+
+        return [
+            'cash_collected' => $cash,
+            'movements_in' => $in,
+            'movements_out' => $out,
+            'expected_balance' => (int) $this->opening_balance + $cash + $in - $out,
+        ];
     }
 
     /**

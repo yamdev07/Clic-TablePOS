@@ -382,49 +382,31 @@ class DatabaseSeeder extends Seeder
 
     private function seedSupplements(string $restaurantId, array $supplements): void
     {
-        if (! Schema::hasTable('supplements')) {
+        $table = (new \App\Models\RestaurantSupplement)->getTable();
+
+        if (! Schema::hasTable($table)) {
             return;
         }
 
-        $hasDisplayOrder = Schema::hasColumn('supplements', 'display_order');
-        $hasPriceDelta = Schema::hasColumn('supplements', 'price_delta');
-        $hasPrice = Schema::hasColumn('supplements', 'price');
-        $hasRestaurantId = Schema::hasColumn('supplements', 'restaurant_id');
-        $hasIsAvailable = Schema::hasColumn('supplements', 'is_available');
-
-        $modelClass = class_exists(\App\Models\RestaurantSupplement::class)
-            ? \App\Models\RestaurantSupplement::class
-            : null;
+        $hasDisplayOrder = Schema::hasColumn($table, 'display_order');
+        $hasIsAvailable = Schema::hasColumn($table, 'is_available');
 
         foreach ($supplements as $index => $supp) {
             $payload = [
                 'id' => (string) Str::uuid(),
+                'restaurant_id' => $restaurantId,
                 'name' => $supp['name'],
+                'price_delta' => $supp['price_delta'],
             ];
 
-            if ($hasRestaurantId) {
-                $payload['restaurant_id'] = $restaurantId;
-            }
             if ($hasDisplayOrder) {
                 $payload['display_order'] = $index + 1;
-            }
-            if ($hasPriceDelta) {
-                $payload['price_delta'] = $supp['price_delta'];
-            } elseif ($hasPrice) {
-                $payload['price'] = $supp['price_delta'];
             }
             if ($hasIsAvailable) {
                 $payload['is_available'] = $supp['is_available'];
             }
 
-            if ($modelClass) {
-                $modelClass::create($payload);
-            } else {
-                DB::table('supplements')->insert(array_merge($payload, [
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]));
-            }
+            \App\Models\RestaurantSupplement::create($payload);
         }
     }
 
