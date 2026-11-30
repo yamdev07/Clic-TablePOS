@@ -54,21 +54,15 @@ class OrderItemOptionsTest extends TestCase
             'number' => '1',
         ]);
 
-        $this->platsPrincipaux = Category::factory()->create([
-            'restaurant_id' => $this->restaurant->id,
-            'name' => 'Plats Principaux',
-            'slug' => 'plats-principaux',
-        ]);
-        $this->boissons = Category::factory()->create([
-            'restaurant_id' => $this->restaurant->id,
-            'name' => 'Boissons',
-            'slug' => 'boissons',
-        ]);
-        $this->entrees = Category::factory()->create([
-            'restaurant_id' => $this->restaurant->id,
-            'name' => 'Entrées',
-            'slug' => 'entrees',
-        ]);
+        $this->platsPrincipaux = Category::where('restaurant_id', $this->restaurant->id)
+            ->where('slug', 'plats-principaux')
+            ->firstOrFail();
+        $this->boissons = Category::where('restaurant_id', $this->restaurant->id)
+            ->where('slug', 'boissons')
+            ->firstOrFail();
+        $this->entrees = Category::where('restaurant_id', $this->restaurant->id)
+            ->where('slug', 'entrees')
+            ->firstOrFail();
 
         $this->yassa = MenuItem::factory()->create([
             'restaurant_id' => $this->restaurant->id,

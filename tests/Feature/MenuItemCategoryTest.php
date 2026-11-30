@@ -25,14 +25,10 @@ class MenuItemCategoryTest extends TestCase
         parent::setUp();
 
         $this->restaurant = Restaurant::factory()->create();
-        $this->category = Category::create([
-            'id' => (string) Str::uuid(),
-            'restaurant_id' => $this->restaurant->id,
-            'name' => 'Entrées',
-            'slug' => 'entrees-'.Str::random(4),
-            'display_order' => 0,
-            'is_active' => true,
-        ]);
+                $this->category = Category::firstOrCreate(
+            ['restaurant_id' => $this->restaurant->id, 'slug' => 'entrees'],
+            ['id' => (string) Str::uuid(), 'name' => 'Entrées', 'display_order' => 0, 'is_active' => true]
+        );
         Sanctum::actingAs(User::factory()->create([
             'restaurant_id' => $this->restaurant->id,
             'role' => 'manager',

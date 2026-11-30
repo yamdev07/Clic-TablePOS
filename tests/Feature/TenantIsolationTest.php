@@ -285,7 +285,7 @@ class TenantIsolationTest extends TestCase
     {
         $categoryA = $this->makeCategory($this->restaurantA, 'Entrées A');
 
-        $this->putJson("/api/categories/{$categoryA->id}", ['name' => 'Entrées'])
+        $this->putJson("/api/categories/{$categoryA->id}",['name' => 'Entrées renommées'])
             ->assertOk();
 
         $this->deleteJson("/api/categories/{$categoryA->id}")->assertNoContent();

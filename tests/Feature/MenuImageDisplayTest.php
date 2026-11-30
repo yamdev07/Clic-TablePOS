@@ -21,14 +21,10 @@ class MenuImageDisplayTest extends TestCase
         Storage::fake('public');
 
         $restaurant = Restaurant::factory()->create();
-        $category = Category::create([
-            'id' => (string) Str::uuid(),
-            'restaurant_id' => $restaurant->id,
-            'name' => 'Entrées',
-            'slug' => 'entrees-'.Str::random(4),
-            'display_order' => 0,
-            'is_active' => true,
-        ]);
+             $category = Category::firstOrCreate(
+            ['restaurant_id' => $restaurant->id, 'slug' => 'entrees'],
+            ['id' => (string) Str::uuid(), 'name' => 'Entrées', 'display_order' => 0, 'is_active' => true]
+        );
 
         $path = "menu-items/{$restaurant->id}/poisson.jpg";
         $withImage = MenuItem::factory()->create([

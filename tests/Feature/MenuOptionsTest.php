@@ -31,26 +31,18 @@ class MenuOptionsTest extends TestCase
 
         $this->restaurant = Restaurant::factory()->create();
 
-        $this->platsPrincipaux = Category::factory()->create([
-            'restaurant_id' => $this->restaurant->id,
-            'name' => 'Plats Principaux',
-            'slug' => 'plats-principaux',
-        ]);
-        $this->grillades = Category::factory()->create([
-            'restaurant_id' => $this->restaurant->id,
-            'name' => 'Grillades',
-            'slug' => 'grillades',
-        ]);
-        $this->boissons = Category::factory()->create([
-            'restaurant_id' => $this->restaurant->id,
-            'name' => 'Boissons',
-            'slug' => 'boissons',
-        ]);
-        $this->entrees = Category::factory()->create([
-            'restaurant_id' => $this->restaurant->id,
-            'name' => 'Entrées',
-            'slug' => 'entrees',
-        ]);
+        $this->platsPrincipaux = Category::where('restaurant_id', $this->restaurant->id)
+            ->where('slug', 'plats-principaux')
+            ->firstOrFail();
+        $this->grillades = Category::where('restaurant_id', $this->restaurant->id)
+            ->where('slug', 'grillades')
+            ->firstOrFail();
+        $this->boissons = Category::where('restaurant_id', $this->restaurant->id)
+            ->where('slug', 'boissons')
+            ->firstOrFail();
+        $this->entrees = Category::where('restaurant_id', $this->restaurant->id)
+            ->where('slug', 'entrees')
+            ->firstOrFail();
     }
 
     private function actingAsAdmin(): User
@@ -158,7 +150,8 @@ class MenuOptionsTest extends TestCase
             ])->assertStatus(422);
         }
 
-        $this->assertDatabaseCount('menu_item_options', 0);
+        // 2 plats (plats-principaux et grillades) × 2 options par défaut créées par l'observateur
+        $this->assertDatabaseCount('menu_item_options', 4);
     }
 
     // ------------------------------------------------------------------
@@ -207,7 +200,8 @@ class MenuOptionsTest extends TestCase
             ],
         ])->assertNotFound();
 
-        $this->assertDatabaseCount('menu_item_options', 0);
+        // 2 plats principaux créés (1 par restaurant) × 2 options par défaut créées par l'observateur
+        $this->assertDatabaseCount('menu_item_options', 4);
     }
 
     // ------------------------------------------------------------------
@@ -269,6 +263,7 @@ class MenuOptionsTest extends TestCase
         $this->postJson('/api/supplements', ['name' => 'X', 'price_delta' => -100])
             ->assertStatus(422);
     }
+
     // ------------------------------------------------------------------
     // 9. GET /api/menu/{item} expose les options
     // ------------------------------------------------------------------
