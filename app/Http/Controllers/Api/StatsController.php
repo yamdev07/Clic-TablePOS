@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\CashSession;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\Restaurant;
 use App\Models\Table;
 use App\Models\ZReport;
 use Carbon\Carbon;
@@ -98,10 +100,18 @@ class StatsController extends Controller
             ));
         }
 
-        // 2) Sinon, calcul en direct
+               // 2) Sinon, calcul en direct, avec la séquence que prendra la clôture
+        $nextSequence = (int) (ZReport::where('restaurant_id', $restaurantId)
+            ->where('date', $dateString)
+            ->max('sequence_number') ?? 0) + 1;
+
         return response()->json(array_merge(
             $this->computeReport($restaurantId, $date),
-            ['closed' => false]
+            [
+                'closed' => false,
+                'next_sequence_number' => $nextSequence,
+                'next_sequence_code' => 'Z-'.$date->format('Ymd').'-'.str_pad((string) $nextSequence, 4, '0', STR_PAD_LEFT),
+            ]
         ));
     }
 
@@ -116,10 +126,16 @@ class StatsController extends Controller
         $fromUtc = $fromLocal->copy()->utc();
         $toUtc = $toLocal->copy()->utc();
 
-        $paidOrders = Order::where('restaurant_id', $restaurantId)
+               $paidOrders = Order::where('restaurant_id', $restaurantId)
             ->where('status', 'paid')
             ->whereBetween('completed_at', [$fromUtc, $toUtc])
-            ->get(['id', 'total', 'subtotal', 'tax', 'service_charge', 'guest_count']);
+            ->with([
+                'table:id,number',
+                'user:id,name',
+                'payments' => fn ($q) => $q->where('status', 'completed')->orderBy('created_at'),
+            ])
+            ->orderBy('completed_at')
+            ->get(['id', 'order_number', 'table_id', 'user_id', 'total', 'subtotal', 'tax', 'service_charge', 'guest_count', 'created_at', 'completed_at']);
 
         $totalOrders = Order::where('restaurant_id', $restaurantId)
             ->whereBetween('created_at', [$fromUtc, $toUtc])
@@ -165,8 +181,65 @@ class StatsController extends Controller
             }
         }
 
+                  $restaurant = Restaurant::find($restaurantId);
+
+        // Tiroirs : sessions de caisse ouvertes ce jour-là (fond, ventes espèces, apports, retraits)
+        $sessions = CashSession::whereHas('cashRegister', fn ($q) => $q->where('restaurant_id', $restaurantId))
+            ->whereBetween('opened_at', [$fromUtc, $toUtc])
+            ->get();
+
+        $drawer = [
+            'sessions_count' => $sessions->count(),
+            'open_sessions_count' => $sessions->where('status', 'open')->count(),
+            'opening_balance' => 0,
+            'cash_sales' => 0,
+            'movements_in' => 0,
+            'movements_out' => 0,
+            'expected_balance' => 0,
+            'counted_balance' => null,
+            'difference' => null,
+        ];
+
+        foreach ($sessions as $session) {
+            $totals = $session->totals();
+            $drawer['opening_balance'] += (int) $session->opening_balance;
+            $drawer['cash_sales'] += $totals['cash_collected'];
+            $drawer['movements_in'] += $totals['movements_in'];
+            $drawer['movements_out'] += $totals['movements_out'];
+            $drawer['expected_balance'] += $totals['expected_balance'];
+
+            if ($session->status === 'closed') {
+                $drawer['counted_balance'] = ($drawer['counted_balance'] ?? 0) + (int) $session->closing_balance;
+                $drawer['difference'] = ($drawer['difference'] ?? 0) + (int) $session->difference;
+            }
+        }
+
+        // Journal des tickets clôturés
+        $tickets = $paidOrders->map(fn ($order) => [
+            'order_id' => $order->id,
+            'order_number' => $order->order_number,
+            'table_number' => $order->table?->number,
+            'waiter_name' => $order->user?->name,
+            'opened_at' => $order->created_at?->toIso8601String(),
+            'paid_at' => $order->completed_at?->toIso8601String(),
+            'total' => (int) $order->total,
+            'payments' => $order->payments->map(fn ($p) => [
+                'method' => $p->method,
+                'operator' => $p->operator,
+                'reference' => $p->reference,
+                'amount' => (int) $p->amount,
+            ])->values()->all(),
+        ])->values()->all();
+
         return [
             'date' => $date->toDateString(),
+            'restaurant' => [
+                'name' => $restaurant?->name,
+                'ifu' => $restaurant?->ifu,
+                'rccm' => $restaurant?->rccm,
+                'phone' => $restaurant?->phone,
+                'address' => $restaurant?->address,
+            ],
             'total_orders' => $totalOrders,
             'paid_orders' => $paidOrders->count(),
             'cancelled_orders' => $cancelledCount,
@@ -178,7 +251,9 @@ class StatsController extends Controller
             'total_service_charge' => (int) $paidOrders->sum('service_charge'),
             'unclosed_orders' => $unclosedCount,
             'unclosed_amount' => $unclosedAmount,
-            'guests_count' => (int) $paidOrders->sum('guest_count'),
+                    'guests_count' => (int) $paidOrders->sum('guest_count'),
+            'cash_drawer' => $drawer,
+            'tickets' => $tickets,
         ];
     }
 
@@ -228,10 +303,14 @@ class StatsController extends Controller
 
             $cashCounted = $validated['cash_counted'] ?? null;
             $cashDifference = null;
-            if ($cashCounted !== null) {
-                $cashAmount = collect($snapshot['payment_breakdown'])
-                    ->firstWhere('key', 'cash')['amount'] ?? 0;
-                $cashDifference = $cashCounted - $cashAmount;
+                     if ($cashCounted !== null) {
+                // Avec des sessions de caisse ce jour-là, l'attendu est le solde théorique des tiroirs (fond compris).
+                // Sans session, on garde l'ancienne règle : les espèces encaissées.
+                $drawer = $snapshot['cash_drawer'];
+                $expectedCash = $drawer['sessions_count'] > 0
+                    ? $drawer['expected_balance']
+                    : (collect($snapshot['payment_breakdown'])->firstWhere('key', 'cash')['amount'] ?? 0);
+                $cashDifference = $cashCounted - $expectedCash;
             }
 
             return ZReport::create([
@@ -296,6 +375,12 @@ class StatsController extends Controller
             'code' => $z->code,
             'date' => $z->date instanceof Carbon ? $z->date->toDateString() : (string) $z->date,
             'sequence_number' => $z->sequence_number,
+            'total_revenue' => (int) ($z->snapshot['total_revenue'] ?? 0),
+            'total_subtotal' => (int) ($z->snapshot['total_subtotal'] ?? 0),
+            'total_tax' => (int) ($z->snapshot['total_tax'] ?? 0),
+            'total_service_charge' => (int) ($z->snapshot['total_service_charge'] ?? 0),
+            'paid_orders' => (int) ($z->snapshot['paid_orders'] ?? 0),
+            'ifu' => $z->snapshot['restaurant']['ifu'] ?? null,
             'cash_counted' => $z->cash_counted,
             'cash_difference' => $z->cash_difference,
             'closed_at' => $z->closed_at?->toIso8601String(),
