@@ -98,6 +98,7 @@ class CashController extends Controller
             'orders_today_count' => $ordersTodayCount,
             'open_orders_count' => $openOrdersCount,
             'open_orders_amount' => $openOrdersAmount,
+            'require_open_session' => (bool) config('cash.require_open_session'),
         ]);
     }
 }

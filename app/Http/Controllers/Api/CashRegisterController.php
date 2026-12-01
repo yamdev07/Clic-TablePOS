@@ -49,7 +49,8 @@ class CashRegisterController extends Controller
         );
 
         $registers = CashRegister::where('restaurant_id', $request->user()->restaurant_id)
-            ->with('openSession.opener:id,name')
+             ->with('openSession.opener:id,name')
+            ->withCount(['sessions as closed_sessions_count' => fn ($q) => $q->where('status', 'closed')])
             ->orderBy('name')
             ->get();
 
