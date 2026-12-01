@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 use App\Events\CashUpdated;
 use App\Http\Controllers\Controller;
-use App\Models\CashSession;
+use App\Services\CashSessionResolver;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentNumber;
@@ -106,22 +106,11 @@ class PaymentController extends Controller
                     ]);
                 }
             }
-            // Lien automatique avec la session de caisse ouverte (si cash)
+                       // Lien automatique avec la session de caisse (espèces seulement)
             $cashSessionId = null;
             if ($validated['method'] === 'cash') {
-                $openSession = CashSession::whereHas('cashRegister', function ($q) use ($restaurantId) {
-                    $q->where('restaurant_id', $restaurantId);
-                })
-                    ->where('status', 'open')
-                    ->first();
-
-                if (! $openSession && config('cash.require_open_session')) {
-                    $this->refuse("Aucune session de caisse ouverte. Ouvrez la caisse avant d'encaisser en espèces.");
-                }
-
-                $cashSessionId = $openSession?->id;
+                $cashSessionId = CashSessionResolver::forCash($request->user(), $restaurantId)?->id;
             }
-
             $payment = Payment::create([
                 'id' => (string) Str::uuid(),
                 'order_id' => $locked->id,

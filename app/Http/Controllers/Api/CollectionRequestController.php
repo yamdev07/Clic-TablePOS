@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentNumber;
 use App\Services\LogService;
+use App\Services\CashSessionResolver;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -297,6 +298,12 @@ class CollectionRequestController extends Controller
                 }
             }
 
+                     // Espèces : rattacher les paiements à une session de caisse (même règle que l'encaissement direct)
+            $cashSessionId = null;
+            if ($locked->method === 'cash') {
+                $cashSessionId = CashSessionResolver::forCash($request->user(), $restaurantId)?->id;
+            }
+
             // Vérifier l'unicité de la référence MM (à l'échelle du groupe)
             if ($isMobileMoney) {
                 $alreadyUsed = Payment::referenceAlreadyUsed(
@@ -322,6 +329,7 @@ class CollectionRequestController extends Controller
                     'order_id' => $order->id,
                     'user_id' => $request->user()->id,
                     'payment_group_id' => $groupId,
+                    'cash_session_id' => $cashSessionId,
                     'amount' => $order->due_amount,
                     'method' => $locked->method,
                     'operator' => $isMobileMoney ? $locked->operator : null,
