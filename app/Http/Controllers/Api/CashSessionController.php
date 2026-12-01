@@ -1,7 +1,7 @@
 <?php
 
 namespace App\Http\Controllers\Api;
-
+use App\Events\CashUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\CashMovement;
 use App\Models\CashRegister;
@@ -73,6 +73,8 @@ class CashSessionController extends Controller
             "Session de caisse ouverte — {$register->name} ({$validated['opening_balance']} FCFA)",
             'cash_session', $session->id);
 
+        CashUpdated::notify($request->user()->restaurant_id, 'cash_session.opened');
+
         return response()->json($session->load('cashRegister'), 201);
     }
 
@@ -121,6 +123,8 @@ class CashSessionController extends Controller
         LogService::log($request, 'cash_session.closed',
             "Session de caisse fermée — écart : {$closed->difference} FCFA",
             'cash_session', $closed->id);
+
+               CashUpdated::notify($request->user()->restaurant_id, 'cash_session.closed');
 
         return response()->json($closed->load(['cashRegister', 'opener', 'closer']));
     }
@@ -182,6 +186,8 @@ class CashSessionController extends Controller
         LogService::log($request, 'cash_session.movement',
             "Mouvement {$validated['type']} de {$validated['amount']} FCFA — {$validated['reason']}",
             'cash_session', $session->id);
+
+                CashUpdated::notify($request->user()->restaurant_id, 'cash_session.movement');
 
         return response()->json($movement, 201);
     }

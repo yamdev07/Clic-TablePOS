@@ -1,7 +1,7 @@
 <?php
 
 namespace App\Http\Controllers\Api;
-
+use App\Events\CashUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\CashRegister;
 use App\Models\CashSession;
@@ -115,6 +115,8 @@ class CashRegisterController extends Controller
             "Caisse \"{$register->name}\" créée",
             'cash_register', $register->id);
 
+                CashUpdated::notify($request->user()->restaurant_id, 'cash_register.changed');
+
         return response()->json($register->fresh(), 201);
     }
 
@@ -138,6 +140,8 @@ class CashRegisterController extends Controller
         LogService::log($request, 'cash_register.updated',
             "Caisse \"{$register->name}\" modifiée",
             'cash_register', $register->id);
+
+               CashUpdated::notify($request->user()->restaurant_id, 'cash_register.changed');
 
         return response()->json($register->fresh());
     }
@@ -163,6 +167,8 @@ class CashRegisterController extends Controller
         LogService::log($request, 'cash_register.deleted',
             "Caisse \"{$name}\" supprimée",
             'cash_register', null);
+
+               CashUpdated::notify($request->user()->restaurant_id, 'cash_register.changed');
 
         return response()->json(null, 204);
     }
