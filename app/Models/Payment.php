@@ -41,11 +41,15 @@ class Payment extends Model
         return $this->belongsTo(Order::class);
     }
 
-    public function user()
+      public function user()
     {
         return $this->belongsTo(User::class);
     }
 
+    public function cashSession()
+    {
+        return $this->belongsTo(CashSession::class);
+    }
     /**
      * Une même référence (restaurant + opérateur) est autorisée pour plusieurs paiements
      * si et seulement s'ils partagent le même payment_group_id.

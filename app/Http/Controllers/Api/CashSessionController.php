@@ -273,7 +273,21 @@ class CashSessionController extends Controller
             'expected_balance' => $expected,
             'closing_balance' => $session->closing_balance !== null ? (int) $session->closing_balance : null,
             'difference' => $session->difference !== null ? (int) $session->difference : null,
-            'payments_count' => $paymentsCount,
+                   'payments_count' => $paymentsCount,
+            'cash_payments' => $session->payments()
+                ->where('method', 'cash')
+                ->where('status', 'completed')
+                ->with(['order:id,order_number,table_id', 'order.table:id,number', 'user:id,name'])
+                ->orderBy('created_at')
+                ->get()
+                ->map(fn ($p) => [
+                    'id' => $p->id,
+                    'order_number' => $p->order?->order_number,
+                    'table_number' => $p->order?->table?->number,
+                    'amount' => (int) $p->amount,
+                    'paid_at' => $p->created_at?->toIso8601String(),
+                    'cashier' => $p->user?->name,
+                ])->values()->all(),
             'movements' => $session->movements->map(fn ($m) => [
                 'id' => $m->id,
                 'type' => $m->type,

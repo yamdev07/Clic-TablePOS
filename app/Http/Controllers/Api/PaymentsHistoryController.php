@@ -56,6 +56,8 @@ class PaymentsHistoryController extends Controller
                 'order.table:id,number',
                 'order.user:id,name',
                 'user:id,name',
+                'cashSession:id,code,cash_register_id',
+                'cashSession.cashRegister:id,name',
             ]);
 
         if ($method !== null) {
@@ -98,6 +100,14 @@ class PaymentsHistoryController extends Controller
             ],
         ]);
     }
+        private function cashSessionInfo(Payment $p): ?array
+    {
+        $session = $p->cashSession;
+
+        return $session
+            ? ['code' => $session->code, 'register_name' => $session->cashRegister?->name]
+            : null;
+    }
 
     private function serializeSingle(Payment $p): array
     {
@@ -109,7 +119,8 @@ class PaymentsHistoryController extends Controller
             'orders_count' => 1,
             'method' => $p->method,
             'operator' => $p->operator,
-            'reference' => $p->reference,
+           'reference' => $p->reference,
+            'cash_session' => $this->cashSessionInfo($p),
             'cashier' => $p->user ? ['id' => $p->user->id, 'name' => $p->user->name] : null,
             'created_at' => $p->created_at?->toIso8601String(),
             'table_number' => $p->order?->table?->number,
