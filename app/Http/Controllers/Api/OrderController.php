@@ -73,15 +73,24 @@ class OrderController extends Controller
             ]);
         }
 
-        $orders = Order::with([
+              $orders = Order::with([
             'table:id,number,capacity',
             'user:id,name,role',
             'items:id,order_id,menu_item_id,item_name,quantity,unit_price,total_price,kitchen_status,out_of_stock_at',
+            'items.menuItem:id,preparation_time',
         ])
             ->where('restaurant_id', $request->user()->restaurant_id)
             ->when($statuses !== [], fn ($query) => $query->whereIn('status', $statuses))
             ->orderBy('created_at', 'desc')
             ->paginate(30);
+
+        // Durée estimée calculée par le backend ; la relation du plat ne sort pas dans le JSON
+        $orders->getCollection()->transform(function (Order $order) {
+            $order->setAttribute('estimated_prep_time', $order->estimatedPrepTime());
+            $order->items->each->unsetRelation('menuItem');
+
+            return $order;
+        });
 
         return response()->json($orders);
     }

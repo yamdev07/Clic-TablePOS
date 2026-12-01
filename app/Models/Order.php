@@ -190,7 +190,7 @@ class Order extends Model
                 'quantity' => $item->quantity,
                 'kitchen_status' => $item->kitchen_status,
                 'out_of_stock' => $item->out_of_stock_at !== null,
-                                // Plat pas encore lancé alors que le menu le déclare en rupture : la commande ne peut pas être lancée
+                // Plat pas encore lancé alors que le menu le déclare en rupture : la commande ne peut pas être lancée
                 'menu_out_of_stock' => $item->out_of_stock_at === null
                     && $item->kitchen_status === 'pending'
                     && $item->menuItem?->out_of_stock_at !== null,
@@ -205,6 +205,13 @@ class Order extends Model
                 ])->all(),
             ])->all(),
         ];
+    }
+        /** Durée estimée de préparation (minutes) : somme des temps des plats qui ne sont pas en rupture. */
+    public function estimatedPrepTime(): int
+    {
+        return (int) $this->items
+            ->filter(fn ($item) => $item->out_of_stock_at === null)
+            ->sum(fn ($item) => $item->menuItem?->preparation_time ?? 0);
     }
 
     public function recalculate(): void
