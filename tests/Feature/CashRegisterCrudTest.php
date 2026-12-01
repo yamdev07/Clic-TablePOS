@@ -40,12 +40,17 @@ class CashRegisterCrudTest extends TestCase
 
     public function test_only_authorized_roles_can_list_and_create_registers(): void
     {
-        foreach (['waiter', 'cashier', 'kitchen'] as $role) {
+            foreach (['waiter', 'kitchen'] as $role) {
             $this->actingAsRole($role);
 
             $this->getJson('/api/cash/registers')->assertForbidden();
             $this->postJson('/api/cash/registers', ['name' => 'Caisse test'])->assertForbidden();
         }
+
+        // Le caissier peut consulter les caisses (pour voir la session ouverte), pas en créer
+        $this->actingAsRole('cashier');
+        $this->getJson('/api/cash/registers')->assertOk();
+        $this->postJson('/api/cash/registers', ['name' => 'Caisse test'])->assertForbidden();
 
         foreach (['admin', 'manager'] as $role) {
             $this->actingAsRole($role);
