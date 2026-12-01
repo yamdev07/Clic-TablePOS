@@ -3,6 +3,8 @@
 namespace Database\Seeders;
 
 use App\Models\Category;
+use App\Models\CashRegister;
+use App\Models\PaymentNumber;
 use App\Models\MenuItem;
 use App\Models\Restaurant;
 use App\Models\Table;
@@ -19,6 +21,18 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+               if (app()->environment('production')) {
+            $this->command->error('Ce seeder crée des comptes de démonstration : il est interdit en production.');
+
+            return;
+        }
+
+        if (Restaurant::where('slug', 'clicettable-cafe')->exists()) {
+            $this->command->warn('Le restaurant de démonstration existe déjà : rien à faire. Utilisez migrate:fresh --seed pour repartir de zéro.');
+
+            return;
+        }
+
         $this->command->info('🚀 Démarrage du seeding Clic&Table...');
 
         $restaurantId = (string) Str::uuid();
@@ -30,6 +44,8 @@ class DatabaseSeeder extends Seeder
             'email' => 'contact@clicettable.com',
             'phone' => '+221 78 123 45 67',
             'address' => 'Dakar, Sénégal',
+            'ifu' => '0201810034567',
+            'rccm' => 'CI-ABJ-2022-B-12345',
             'currency' => 'XOF',
             'status' => 'active',
         ]);
@@ -62,16 +78,19 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Boissons', 'slug' => 'boissons', 'display_order' => 5],
         ];
 
+                // Les cinq catégories par défaut sont déjà créées avec le restaurant (RestaurantObserver) :
+        // on les retrouve par leur slug au lieu d'en créer en double.
         $categoryIds = [];
         foreach ($categories as $catData) {
-            $category = Category::create([
-                'id' => (string) Str::uuid(),
-                'restaurant_id' => $restaurantId,
-                'name' => $catData['name'],
-                'slug' => $catData['slug'],
-                'display_order' => $catData['display_order'],
-                'is_active' => true,
-            ]);
+            $category = Category::firstOrCreate(
+                ['restaurant_id' => $restaurantId, 'slug' => $catData['slug']],
+                [
+                    'id' => (string) Str::uuid(),
+                    'name' => $catData['name'],
+                    'display_order' => $catData['display_order'],
+                    'is_active' => true,
+                ]
+            );
             $categoryIds[$catData['name']] = $category->id;
         }
 
@@ -377,7 +396,25 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
-        $this->command->info('✅ Base réinitialisée avec '.count($menuItems).' plats, leurs images et les suppléments.');
+              $this->seedCashDesk($restaurantId);
+
+        $this->command->info('✅ Base remplie avec '.count($menuItems).' plats, leurs images, les suppléments, les tables et la caisse.');
+    }
+
+    private function seedCashDesk(string $restaurantId): void
+    {
+        CashRegister::create(['restaurant_id' => $restaurantId, 'name' => 'Caisse Principale', 'location' => 'Accueil & Salle Principale', 'is_active' => true]);
+        CashRegister::create(['restaurant_id' => $restaurantId, 'name' => 'Caisse Bar', 'location' => 'Comptoir Bar', 'is_active' => true]);
+
+        $numbers = [
+            ['operator' => 'mtn_momo', 'phone_number' => '+22997001122', 'beneficiary_name' => 'Chez Awa - Caisse Principale'],
+            ['operator' => 'moov_money', 'phone_number' => '+22996001122', 'beneficiary_name' => 'Chez Awa - Caisse Bar'],
+            ['operator' => 'celtiis_cash', 'phone_number' => '+22995001122', 'beneficiary_name' => 'Chez Awa - Caisse VIP'],
+        ];
+
+        foreach ($numbers as $number) {
+            PaymentNumber::create($number + ['restaurant_id' => $restaurantId, 'is_active' => true]);
+        }
     }
 
     private function seedSupplements(string $restaurantId, array $supplements): void
