@@ -26,8 +26,12 @@ class Restaurant extends Model
         'payment_gateways' => 'array',
         'trial_ends_at' => 'datetime',
     ];
-
     public const TRIAL_DAYS = 14;
+
+    /** Taux fixes (en %) appliqués aux commandes quand la TVA / les frais de service sont activés. */
+    public const TAX_RATE = 18;
+
+    public const SERVICE_CHARGE_RATE = 5;
 
     public function isTrialExpired(): bool
     {

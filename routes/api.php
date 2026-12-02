@@ -50,6 +50,7 @@ Route::middleware(['auth:sanctum', 'active', 'tenant'])->group(function () {
     // Paramètres fiscaux du restaurant
     Route::get('/restaurant/settings', [RestaurantSettingsController::class, 'show']);
     Route::patch('/restaurant/settings', [RestaurantSettingsController::class, 'update']);
+    Route::get('/restaurant/billing', [RestaurantSettingsController::class, 'billing']);
 
     // Dashboard (admin et gérant)
     Route::get('/dashboard', [DashboardController::class, 'index']);

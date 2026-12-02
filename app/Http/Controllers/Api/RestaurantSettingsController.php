@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Restaurant;
 use App\Services\LogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,18 @@ class RestaurantSettingsController extends Controller
                 'tax_enabled' => $restaurant->taxEnabled(),
                 'service_charge_enabled' => $restaurant->serviceChargeEnabled(),
             ],
+        ]);
+    }
+        /** Facturation lisible par tout le personnel : activation et taux de la TVA et des frais de service. */
+    public function billing(Request $request)
+    {
+        $restaurant = $request->user()->restaurant;
+
+        return response()->json([
+            'tax_enabled' => $restaurant->taxEnabled(),
+            'tax_rate' => Restaurant::TAX_RATE,
+            'service_charge_enabled' => $restaurant->serviceChargeEnabled(),
+            'service_charge_rate' => Restaurant::SERVICE_CHARGE_RATE,
         ]);
     }
 
