@@ -7,6 +7,7 @@ use App\Models\CashMovement;
 use App\Models\CashRegister;
 use App\Models\CashSession;
 use App\Services\LogService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -226,6 +227,28 @@ class CashSessionController extends Controller
 
         // Sinon, calculer à la volée (session ouverte ou snapshot manquant)
         return response()->json($this->buildReport($session));
+    }
+        /** Rapport de caisse en PDF (A4). Une session clôturée sort son rapport figé. */
+    public function reportPdf(Request $request, CashSession $session)
+    {
+        $this->ensureBelongsToRestaurant($request, $session);
+
+        abort_unless(
+            in_array($request->user()->role, self::READ_ROLES, true),
+            403,
+            "Vous n'êtes pas autorisé à télécharger le rapport de caisse."
+        );
+
+        $report = $session->status === 'closed' && $session->report_snapshot !== null
+            ? $session->report_snapshot
+            : $this->buildReport($session);
+
+        $pdf = Pdf::loadView('reports.cash-session', [
+            'report' => $report,
+            'restaurant' => $request->user()->restaurant,
+        ])->setPaper('A4', 'portrait');
+
+        return $pdf->download('rapport-caisse-'.($report['code'] ?? $session->id).'.pdf');
     }
 
     /**

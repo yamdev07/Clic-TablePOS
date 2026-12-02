@@ -126,6 +126,7 @@ Route::middleware(['auth:sanctum', 'active', 'tenant'])->group(function () {
     Route::get('/cash/sessions/{session}/movements', [CashSessionController::class, 'listMovements']);
     Route::get('/cash/sessions/{session}', [CashSessionController::class, 'show']);
     Route::get('/cash/sessions/{session}/report', [CashSessionController::class, 'report']);
+    Route::get('/cash/sessions/{session}/report.pdf', [CashSessionController::class, 'reportPdf']);
 
     // Caisse — résumé et historique
     Route::get('/cash/summary', [CashController::class, 'summary']);
