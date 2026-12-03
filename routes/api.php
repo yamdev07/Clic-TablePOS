@@ -150,6 +150,7 @@ Route::middleware(['auth:sanctum', 'active', 'tenant'])->group(function () {
     Route::get('/stats', [StatsController::class, 'index']);
     Route::get('/stats/z-report/closed', [StatsController::class, 'closedList']);
     Route::get('/stats/z-report/closed/{id}', [StatsController::class, 'closedShow']);
+        Route::get('/stats/z-report/pdf', [StatsController::class, 'zReportPdf']);
     Route::get('/stats/z-report', [StatsController::class, 'zReport']);
     Route::post('/stats/z-report/close', [StatsController::class, 'close']);
 

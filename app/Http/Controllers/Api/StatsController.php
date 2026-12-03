@@ -10,6 +10,7 @@ use App\Models\Restaurant;
 use App\Models\Table;
 use App\Models\ZReport;
 use Carbon\Carbon;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -63,7 +64,7 @@ class StatsController extends Controller
         return response()->json($stats);
     }
 
-    public function zReport(Request $request)
+       public function zReport(Request $request)
     {
         abort_unless(
             in_array($request->user()->role, ['admin', 'manager', 'cashier'], true),
@@ -78,41 +79,78 @@ class StatsController extends Controller
             ? Carbon::parse($request->input('date'), $tz)
             : Carbon::now($tz);
 
+        return response()->json($this->reportData($restaurantId, $date));
+    }
+
+    /** Rapport Z en PDF : A4 ou ticket 80 mm, du jour en cours ou d'une clôture archivée. */
+    public function zReportPdf(Request $request)
+    {
+        abort_unless(
+            in_array($request->user()->role, ['admin', 'manager', 'cashier'], true),
+            403,
+            "Seuls le caissier, le gérant et l'administrateur peuvent télécharger le rapport Z."
+        );
+
+        $validated = $request->validate([
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'format' => ['nullable', 'in:a4,ticket'],
+        ]);
+
+        $restaurantId = $request->user()->restaurant_id;
+        $tz = 'Africa/Porto-Novo';
+        $date = ! empty($validated['date']) ? Carbon::parse($validated['date'], $tz) : Carbon::now($tz);
+        $format = $validated['format'] ?? 'a4';
+
+        $report = $this->reportData($restaurantId, $date);
+
+        $pdf = Pdf::loadView('reports.z-'.$format, [
+            'report' => $report,
+            'cashierName' => $report['closed_by_name'] ?? $request->user()->name,
+        ]);
+
+        if ($format === 'ticket') {
+            $pdf->setPaper([0, 0, 226.77, 1100], 'portrait'); // 80 mm
+        } else {
+            $pdf->setPaper('A4', 'portrait');
+        }
+
+        $code = $report['closed'] ? $report['sequence_code'] : $report['next_sequence_code'];
+
+        return $pdf->download("rapport-z-{$code}".($format === 'ticket' ? '-ticket' : '').'.pdf');
+    }
+
+    /** Rapport Z d'un jour : figé s'il est clôturé, sinon calculé en direct avec la séquence qu'il prendra. */
+    private function reportData(string $restaurantId, Carbon $date): array
+    {
         $dateString = $date->toDateString();
 
-        // 1) Si clôturé, renvoyer le snapshot figé
         $existing = ZReport::where('restaurant_id', $restaurantId)
             ->where('date', $dateString)
+            ->with('closer:id,name')
             ->first();
 
         if ($existing) {
-            return response()->json(array_merge(
-                $existing->snapshot,
-                [
-                    'closed' => true,
-                    'sequence_code' => $existing->code,
-                    'sequence_number' => $existing->sequence_number,
-                    'closed_at' => $existing->closed_at?->toIso8601String(),
-                    'closed_by' => $existing->closed_by,
-                    'cash_counted' => $existing->cash_counted,
-                    'cash_difference' => $existing->cash_difference,
-                ]
-            ));
+            return array_merge($existing->snapshot, [
+                'closed' => true,
+                'sequence_code' => $existing->code,
+                'sequence_number' => $existing->sequence_number,
+                'closed_at' => $existing->closed_at?->toIso8601String(),
+                'closed_by' => $existing->closed_by,
+                'closed_by_name' => $existing->closer?->name,
+                'cash_counted' => $existing->cash_counted,
+                'cash_difference' => $existing->cash_difference,
+            ]);
         }
 
-               // 2) Sinon, calcul en direct, avec la séquence que prendra la clôture
         $nextSequence = (int) (ZReport::where('restaurant_id', $restaurantId)
             ->where('date', $dateString)
             ->max('sequence_number') ?? 0) + 1;
 
-        return response()->json(array_merge(
-            $this->computeReport($restaurantId, $date),
-            [
-                'closed' => false,
-                'next_sequence_number' => $nextSequence,
-                'next_sequence_code' => 'Z-'.$date->format('Ymd').'-'.str_pad((string) $nextSequence, 4, '0', STR_PAD_LEFT),
-            ]
-        ));
+        return array_merge($this->computeReport($restaurantId, $date), [
+            'closed' => false,
+            'next_sequence_number' => $nextSequence,
+            'next_sequence_code' => 'Z-'.$date->format('Ymd').'-'.str_pad((string) $nextSequence, 4, '0', STR_PAD_LEFT),
+        ]);
     }
 
     /**
