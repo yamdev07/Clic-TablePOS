@@ -14,7 +14,7 @@ class LogService
      * Les actions non listées sont enregistrées en base mais pas diffusées
      * (menu.item_updated, table.model_changed, restaurant.fiscal_settings_updated...).
      */
-    private const BROADCAST_ACTIONS = [
+  public const BROADCAST_ACTIONS = [
         'order.created',
         'order.status_updated',
         'order.cancelled',
