@@ -36,15 +36,15 @@ class ZReportRestaurantTest extends TestCase
         $r = $this->makeRestaurant(['name' => 'Chez Awa', 'ifu' => '1234567890123']);
         Sanctum::actingAs($this->makeUser($r, 'cashier'));
 
-        $this->postJson('/api/stats/z-report/close')
+        $id = $this->postJson('/api/stats/z-report/close')
             ->assertCreated()
-            ->assertJsonPath('snapshot.restaurant.ifu', '1234567890123');
+            ->assertJsonPath('snapshot.restaurant.ifu', '1234567890123')
+            ->json('id');
 
         $r->update(['name' => 'Nouveau nom']);
 
-        $this->getJson('/api/stats/z-report')
+        $this->getJson("/api/stats/z-report/closed/{$id}")
             ->assertOk()
-            ->assertJsonPath('closed', true)
-            ->assertJsonPath('restaurant.name', 'Chez Awa');
+            ->assertJsonPath('snapshot.restaurant.name', 'Chez Awa');
     }
 }

@@ -35,28 +35,29 @@ class ZReportPdfTest extends TestCase
         }
     }
 
-    public function test_a_closed_report_downloads_with_its_sequence_code_in_the_file_name(): void
+    public function test_archived_report_pdf_downloads_with_its_sequence_code_in_the_file_name(): void
     {
         [, $cashier] = $this->scenario();
         Sanctum::actingAs($cashier);
-        $code = $this->postJson('/api/stats/z-report/close')->assertCreated()->json('code');
+        $closed = $this->postJson('/api/stats/z-report/close')->assertCreated();
+        $id = $closed->json('id');
+        $code = $closed->json('code');
 
-        $response = $this->get('/api/stats/z-report/pdf');
+        $response = $this->get("/api/stats/z-report/pdf?report_id={$id}");
 
         $response->assertOk();
         $this->assertStringContainsString($code, $response->headers->get('Content-Disposition'));
     }
 
-    public function test_the_closed_report_names_the_person_who_closed_it(): void
+    public function test_the_closed_report_names_the_person_who_closed_it_in_history_and_detail(): void
     {
         [, $cashier] = $this->scenario();
         Sanctum::actingAs($cashier);
-        $this->postJson('/api/stats/z-report/close')->assertCreated();
+        $id = $this->postJson('/api/stats/z-report/close')->assertCreated()->json('id');
 
-        $this->getJson('/api/stats/z-report')
+        $this->getJson("/api/stats/z-report/closed/{$id}")
             ->assertOk()
-            ->assertJsonPath('closed', true)
-            ->assertJsonPath('closed_by_name', 'Marie Caissière');
+            ->assertJsonPath('closed_by.name', 'Marie Caissière');
     }
 
     public function test_the_pdf_validates_its_parameters(): void

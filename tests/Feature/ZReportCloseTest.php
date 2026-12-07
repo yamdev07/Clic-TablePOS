@@ -5,13 +5,12 @@ namespace Tests\Feature;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\Payment;
-use App\Models\PaymentNumber;
 use App\Models\Restaurant;
 use App\Models\Table;
 use App\Models\User;
 use App\Models\ZReport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -110,10 +109,6 @@ class ZReportCloseTest extends TestCase
         return $this->postJson('/api/stats/z-report/close', $payload);
     }
 
-    // ------------------------------------------------------------------
-    // 1. Rôles
-    // ------------------------------------------------------------------
-
     public function test_only_admin_manager_and_cashier_can_close_the_z_report(): void
     {
         foreach (['waiter', 'kitchen'] as $role) {
@@ -126,14 +121,9 @@ class ZReportCloseTest extends TestCase
             $this->actingAsRole($role);
             $this->close()->assertCreated();
             $this->assertDatabaseCount('z_reports', 1);
-            // On supprime pour tester le rôle suivant sans conflit
             ZReport::query()->delete();
         }
     }
-
-    // ------------------------------------------------------------------
-    // 2. Numérotation séquentielle par jour
-    // ------------------------------------------------------------------
 
     public function test_closing_creates_a_z_report_with_a_sequential_number(): void
     {
@@ -158,29 +148,36 @@ class ZReportCloseTest extends TestCase
         ]);
     }
 
-    // ------------------------------------------------------------------
-    // 3. Double clôture même jour = 422
-    // ------------------------------------------------------------------
-
-    public function test_a_second_close_on_the_same_day_is_refused(): void
+    public function test_a_second_close_on_the_same_day_is_refused_until_next_day(): void
     {
+        $this->travelTo(Carbon::parse('2026-12-07 18:00:00', 'Africa/Porto-Novo'));
         $this->actingAsRole('cashier');
 
-        $this->close()->assertCreated();
+        $this->pay($this->servedOrder())->assertCreated();
+        $first = $this->close()->assertCreated();
+
+        // Impossible de clôturer une 2e fois le même jour
         $this->close()->assertStatus(422);
-
         $this->assertDatabaseCount('z_reports', 1);
-    }
 
-    // ------------------------------------------------------------------
-    // 4. Snapshot figé
-    // ------------------------------------------------------------------
+        // Le lendemain, la nouvelle période peut être clôturée
+        $this->travelTo(Carbon::parse('2026-12-08 10:00:00', 'Africa/Porto-Novo'));
+        $this->pay($this->servedOrder())->assertCreated();
+        $second = $this->close()->assertCreated();
+
+        $this->assertSame(1, $first->json('sequence_number'));
+        $this->assertSame(1230, $first->json('snapshot.total_revenue'));
+
+        $this->assertSame(1, $second->json('sequence_number'));
+        $this->assertSame('Z-20261208-0001', $second->json('code'));
+       $this->assertSame(2460, $second->json('snapshot.total_revenue'));
+        $this->assertDatabaseCount('z_reports', 2);
+    }
 
     public function test_a_z_report_snapshots_the_current_state(): void
     {
         $this->actingAsRole('cashier');
 
-        // 2 commandes payées, 1 servie non payée
         $this->pay($this->servedOrder())->assertCreated();
         $this->pay($this->servedOrder())->assertCreated();
         $this->servedOrder();
@@ -192,15 +189,11 @@ class ZReportCloseTest extends TestCase
         $this->assertSame(2, $response->json('snapshot.paid_orders'));
         $this->assertSame(1, $response->json('snapshot.unclosed_orders'));
         $this->assertSame(1230, $response->json('snapshot.unclosed_amount'));
-        $this->assertSame(4, $response->json('snapshot.guests_count')); // 2 + 2 payées
+        $this->assertSame(4, $response->json('snapshot.guests_count'));
         $this->assertIsArray($response->json('snapshot.payment_breakdown'));
     }
 
-    // ------------------------------------------------------------------
-    // 5. GET renvoie le snapshot figé
-    // ------------------------------------------------------------------
-
-    public function test_a_closed_z_report_is_returned_by_get_z_report(): void
+    public function test_get_z_report_returns_frozen_report_once_today_is_closed(): void
     {
         $this->actingAsRole('cashier');
 
@@ -215,53 +208,48 @@ class ZReportCloseTest extends TestCase
         $this->assertNotNull($data['closed_at']);
     }
 
-    // ------------------------------------------------------------------
-    // 6. Nouveau paiement après clôture → snapshot inchangé
-    // ------------------------------------------------------------------
-
-    public function test_a_new_payment_after_close_does_not_change_the_snapshot(): void
+    public function test_a_new_payment_after_close_goes_into_next_day_and_keeps_archive_frozen(): void
     {
+        $this->travelTo(Carbon::parse('2026-12-07 18:00:00', 'Africa/Porto-Novo'));
         $this->actingAsRole('cashier');
 
         $this->pay($this->servedOrder())->assertCreated();
-        $this->close()->assertCreated();
+        $closedId = $this->close()->assertCreated()->json('id');
 
-        // Un nouveau paiement après clôture
+        // Nouveau paiement après clôture, le lendemain
+        $this->travelTo(Carbon::parse('2026-12-08 11:00:00', 'Africa/Porto-Novo'));
         $this->pay($this->servedOrder())->assertCreated();
 
-        $data = $this->getJson('/api/stats/z-report')->assertOk()->json();
+        // L'archive de la veille reste figée à 1230
+        $archived = $this->getJson("/api/stats/z-report/closed/{$closedId}")->assertOk()->json();
+        $this->assertSame(1230, $archived['snapshot']['total_revenue']);
+        $this->assertSame(1, $archived['snapshot']['paid_orders']);
 
-        // Le snapshot reste figé : total_revenue ne bouge pas
-        $this->assertSame(1230, $data['total_revenue']);
-        $this->assertSame(1, $data['paid_orders']);
+        // Le rapport d'aujourd'hui (2026-12-08) est ouvert et contient la nouvelle vente
+        $current = $this->getJson('/api/stats/z-report')->assertOk()->json();
+        $this->assertFalse($current['closed']);
+      $this->assertSame(2460, $current['total_revenue']);
+$this->assertSame(2, $current['paid_orders']);
     }
 
-    // ------------------------------------------------------------------
-    // 7. Numérotation : nouveau jour → 0001
-    // ------------------------------------------------------------------
-
-    public function test_the_sequence_number_restarts_on_a_new_day(): void
+    public function test_sequence_number_restarts_at_one_on_new_date(): void
     {
         $this->actingAsRole('cashier');
 
-        // Clôture J-1
-        $yesterday = now('Africa/Porto-Novo')->subDay()->toDateString();
-        $this->close(['date' => $yesterday])->assertCreated();
+        $yesterday = Carbon::parse('2026-12-06 18:00:00', 'Africa/Porto-Novo');
+        $this->travelTo($yesterday);
+        $first = $this->close(['date' => $yesterday->toDateString()])->assertCreated();
+        $this->assertSame(1, $first->json('sequence_number'));
 
-        // Clôture aujourd'hui
-        $response = $this->close()->assertCreated();
-        $this->assertSame(1, $response->json('sequence_number'));
+        $this->travelTo(Carbon::parse('2026-12-07 10:00:00', 'Africa/Porto-Novo'));
+        $second = $this->close()->assertCreated();
+        $this->assertSame(1, $second->json('sequence_number'));
     }
-
-    // ------------------------------------------------------------------
-    // 8. cash_counted → cash_difference
-    // ------------------------------------------------------------------
 
     public function test_cash_counted_records_the_difference(): void
     {
         $this->actingAsRole('cashier');
 
-        // 1 paiement cash de 1230 (donc cash_amount = 1230)
         $this->pay($this->servedOrder())->assertCreated();
 
         $response = $this->close(['cash_counted' => 1000])->assertCreated();
@@ -270,10 +258,6 @@ class ZReportCloseTest extends TestCase
         $this->assertSame(-230, $response->json('cash_difference'));
     }
 
-    // ------------------------------------------------------------------
-    // 9. Isolation
-    // ------------------------------------------------------------------
-
     public function test_closing_is_isolated_across_restaurants(): void
     {
         $this->actingAsRole('cashier');
@@ -281,14 +265,10 @@ class ZReportCloseTest extends TestCase
 
         $other = Restaurant::factory()->create();
         $this->actingAsRole('cashier', $other);
-        $this->close()->assertCreated();   // pas de conflit avec A
+        $this->close()->assertCreated();
 
         $this->assertSame(2, ZReport::count());
     }
-
-    // ------------------------------------------------------------------
-    // 10. Clôture d'une date passée
-    // ------------------------------------------------------------------
 
     public function test_closing_a_past_date_works(): void
     {

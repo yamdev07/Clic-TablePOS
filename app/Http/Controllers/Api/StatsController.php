@@ -64,7 +64,7 @@ class StatsController extends Controller
         return response()->json($stats);
     }
 
-       public function zReport(Request $request)
+    public function zReport(Request $request)
     {
         abort_unless(
             in_array($request->user()->role, ['admin', 'manager', 'cashier'], true),
@@ -75,15 +75,15 @@ class StatsController extends Controller
         $restaurantId = $request->user()->restaurant_id;
         $tz = 'Africa/Porto-Novo';
 
-        $date = $request->filled('date')
+        $referenceDate = $request->filled('date')
             ? Carbon::parse($request->input('date'), $tz)
             : Carbon::now($tz);
 
-        return response()->json($this->reportData($restaurantId, $date));
+        return response()->json($this->reportData($restaurantId, $referenceDate));
     }
 
     /** Rapport Z en PDF : A4 ou ticket 80 mm, du jour en cours ou d'une clôture archivée. */
-    public function zReportPdf(Request $request)
+  public function zReportPdf(Request $request)
     {
         abort_unless(
             in_array($request->user()->role, ['admin', 'manager', 'cashier'], true),
@@ -94,14 +94,36 @@ class StatsController extends Controller
         $validated = $request->validate([
             'date' => ['nullable', 'date_format:Y-m-d'],
             'format' => ['nullable', 'in:a4,ticket'],
+            'report_id' => ['nullable', 'uuid'],
         ]);
 
         $restaurantId = $request->user()->restaurant_id;
         $tz = 'Africa/Porto-Novo';
-        $date = ! empty($validated['date']) ? Carbon::parse($validated['date'], $tz) : Carbon::now($tz);
+        $referenceDate = ! empty($validated['date'])
+            ? Carbon::parse($validated['date'], $tz)
+            : Carbon::now($tz);
         $format = $validated['format'] ?? 'a4';
 
-        $report = $this->reportData($restaurantId, $date);
+        if (! empty($validated['report_id'])) {
+            $archived = ZReport::where('restaurant_id', $restaurantId)
+                ->where('id', $validated['report_id'])
+                ->with('closer:id,name')
+                ->firstOrFail();
+
+            $report = array_merge($archived->snapshot, [
+                'closed' => true,
+                'report_id' => $archived->id,
+                'sequence_code' => $archived->code,
+                'sequence_number' => $archived->sequence_number,
+                'closed_at' => $archived->closed_at?->toIso8601String(),
+                'closed_by' => $archived->closed_by,
+                'closed_by_name' => $archived->closer?->name,
+                'cash_counted' => $archived->cash_counted,
+                'cash_difference' => $archived->cash_difference,
+            ]);
+        } else {
+            $report = $this->reportData($restaurantId, $referenceDate);
+        }
 
         $pdf = Pdf::loadView('reports.z-'.$format, [
             'report' => $report,
@@ -119,9 +141,11 @@ class StatsController extends Controller
         return $pdf->download("rapport-z-{$code}".($format === 'ticket' ? '-ticket' : '').'.pdf');
     }
 
-    /** Rapport Z d'un jour : figé s'il est clôturé, sinon calculé en direct avec la séquence qu'il prendra. */
-    private function reportData(string $restaurantId, Carbon $date): array
+   /** Rapport Z d'une date : figé s'il est clôturé à cette date, sinon calculé depuis la dernière clôture jusqu'à maintenant. */
+    private function reportData(string $restaurantId, Carbon $referenceDate): array
     {
+        $tz = 'Africa/Porto-Novo';
+        $date = $referenceDate->copy()->timezone($tz);
         $dateString = $date->toDateString();
 
         $existing = ZReport::where('restaurant_id', $restaurantId)
@@ -142,29 +166,46 @@ class StatsController extends Controller
             ]);
         }
 
+        $nowLocal = Carbon::now($tz);
+
+        $lastClosed = ZReport::where('restaurant_id', $restaurantId)
+            ->orderByDesc('closed_at')
+            ->orderByDesc('created_at')
+            ->first();
+
+        $fromLocal = $lastClosed && $lastClosed->closed_at
+            ? $lastClosed->closed_at->copy()->timezone($tz)
+            : $date->copy()->startOfDay();
+
+        $toLocal = $date->isSameDay($nowLocal)
+            ? $nowLocal->copy()
+            : $date->copy()->endOfDay();
+
         $nextSequence = (int) (ZReport::where('restaurant_id', $restaurantId)
             ->where('date', $dateString)
             ->max('sequence_number') ?? 0) + 1;
 
-        return array_merge($this->computeReport($restaurantId, $date), [
+        return array_merge($this->computeReport($restaurantId, $fromLocal, $toLocal, $date), [
             'closed' => false,
+            'period_from' => $fromLocal->toIso8601String(),
+            'period_to' => $toLocal->toIso8601String(),
+            'last_closed_at' => $lastClosed?->closed_at?->toIso8601String(),
+            'last_closed_code' => $lastClosed?->code,
             'next_sequence_number' => $nextSequence,
             'next_sequence_code' => 'Z-'.$date->format('Ymd').'-'.str_pad((string) $nextSequence, 4, '0', STR_PAD_LEFT),
         ]);
     }
 
     /**
-     * Calcul du rapport Z à une date donnée (jour local).
-     * Extrait pour être partagé avec close().
+     * Calcul du rapport Z sur l'intervalle [fromLocal, toLocal] (en fuseau local).
      */
-    private function computeReport(string $restaurantId, Carbon $date): array
+    private function computeReport(string $restaurantId, Carbon $fromLocal, Carbon $toLocal, ?Carbon $labelDate = null): array
     {
-        $fromLocal = $date->copy()->startOfDay();
-        $toLocal = $date->copy()->endOfDay();
         $fromUtc = $fromLocal->copy()->utc();
         $toUtc = $toLocal->copy()->utc();
+        $displayDate = ($labelDate ?? $toLocal)->toDateString();
 
-               $paidOrders = Order::where('restaurant_id', $restaurantId)
+        $paidOrders = Order::where('restaurant_id', $restaurantId)
             ->where('status', 'paid')
             ->whereBetween('completed_at', [$fromUtc, $toUtc])
             ->with([
@@ -210,7 +251,7 @@ class StatsController extends Controller
             if ($payment->method === 'cash') {
                 $breakdown['cash']['amount'] += (int) $payment->amount;
                 $breakdown['cash']['count']++;
-                  } elseif ($payment->method === 'card') {
+            } elseif ($payment->method === 'card') {
                 $breakdown['card']['amount'] += (int) $payment->amount;
                 $breakdown['card']['count']++;
             } elseif ($payment->method === 'mobile_money' && isset($breakdown[$payment->operator])) {
@@ -219,9 +260,9 @@ class StatsController extends Controller
             }
         }
 
-                  $restaurant = Restaurant::find($restaurantId);
+        $restaurant = Restaurant::find($restaurantId);
 
-        // Tiroirs : sessions de caisse ouvertes ce jour-là (fond, ventes espèces, apports, retraits)
+        // Tiroirs : sessions de caisse ouvertes sur la période
         $sessions = CashSession::whereHas('cashRegister', fn ($q) => $q->where('restaurant_id', $restaurantId))
             ->whereBetween('opened_at', [$fromUtc, $toUtc])
             ->get();
@@ -252,7 +293,7 @@ class StatsController extends Controller
             }
         }
 
-        // Journal des tickets clôturés
+        // Journal des tickets encaissés sur la période
         $tickets = $paidOrders->map(fn ($order) => [
             'order_id' => $order->id,
             'order_number' => $order->order_number,
@@ -270,7 +311,9 @@ class StatsController extends Controller
         ])->values()->all();
 
         return [
-            'date' => $date->toDateString(),
+            'date' => $displayDate,
+            'period_from' => $fromLocal->toIso8601String(),
+            'period_to' => $toLocal->toIso8601String(),
             'restaurant' => [
                 'name' => $restaurant?->name,
                 'ifu' => $restaurant?->ifu,
@@ -289,7 +332,7 @@ class StatsController extends Controller
             'total_service_charge' => (int) $paidOrders->sum('service_charge'),
             'unclosed_orders' => $unclosedCount,
             'unclosed_amount' => $unclosedAmount,
-                    'guests_count' => (int) $paidOrders->sum('guest_count'),
+            'guests_count' => (int) $paidOrders->sum('guest_count'),
             'cash_drawer' => $drawer,
             'tickets' => $tickets,
         ];
@@ -310,16 +353,17 @@ class StatsController extends Controller
 
         $restaurantId = $request->user()->restaurant_id;
         $tz = 'Africa/Porto-Novo';
+        $nowLocal = Carbon::now($tz);
 
-        $date = ! empty($validated['date'])
+        $reportDate = ! empty($validated['date'])
             ? Carbon::parse($validated['date'], $tz)
-            : Carbon::now($tz);
+            : $nowLocal->copy();
 
-        $dateString = $date->toDateString();
-        $dateCode = $date->format('Ymd');
+        $dateString = $reportDate->toDateString();
+        $dateCode = $reportDate->format('Ymd');
 
-        $zReport = DB::transaction(function () use ($request, $restaurantId, $date, $dateString, $dateCode, $validated) {
-            // Verrou : pas de double clôture pour le même restaurant et la même date
+        $zReport = DB::transaction(function () use ($request, $restaurantId, $tz, $nowLocal, $reportDate, $dateString, $dateCode, $validated) {
+            // Verrou : une seule clôture par restaurant et par date
             $existing = ZReport::where('restaurant_id', $restaurantId)
                 ->where('date', $dateString)
                 ->lockForUpdate()
@@ -331,19 +375,32 @@ class StatsController extends Controller
                 );
             }
 
+            $lastClosed = ZReport::where('restaurant_id', $restaurantId)
+                ->lockForUpdate()
+                ->orderByDesc('closed_at')
+                ->orderByDesc('created_at')
+                ->first();
+
+            $fromLocal = $lastClosed && $lastClosed->closed_at
+                ? $lastClosed->closed_at->copy()->timezone($tz)
+                : $reportDate->copy()->startOfDay();
+
+            $toLocal = $reportDate->isSameDay($nowLocal)
+                ? $nowLocal->copy()
+                : $reportDate->copy()->endOfDay();
+
             $sequence = (ZReport::where('restaurant_id', $restaurantId)
                 ->where('date', $dateString)
                 ->lockForUpdate()
                 ->max('sequence_number') ?? 0) + 1;
 
-            $snapshot = $this->computeReport($restaurantId, $date);
+            $snapshot = $this->computeReport($restaurantId, $fromLocal, $toLocal, $reportDate);
             $code = "Z-{$dateCode}-".str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
 
             $cashCounted = $validated['cash_counted'] ?? null;
             $cashDifference = null;
-                     if ($cashCounted !== null) {
-                // Avec des sessions de caisse ce jour-là, l'attendu est le solde théorique des tiroirs (fond compris).
-                // Sans session, on garde l'ancienne règle : les espèces encaissées.
+
+            if ($cashCounted !== null) {
                 $drawer = $snapshot['cash_drawer'];
                 $expectedCash = $drawer['sessions_count'] > 0
                     ? $drawer['expected_balance']
@@ -361,7 +418,7 @@ class StatsController extends Controller
                 'cash_counted' => $cashCounted,
                 'cash_difference' => $cashDifference,
                 'closed_by' => $request->user()->id,
-                'closed_at' => now(),
+                'closed_at' => $nowLocal->copy()->utc(),
             ]);
         });
 
