@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\Table;
+use App\Services\LogService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -290,6 +291,7 @@ class DashboardController extends Controller
     private function activity(string $restaurantId): array
     {
         return ActivityLog::where('restaurant_id', $restaurantId)
+                    ->whereIn('action', LogService::BROADCAST_ACTIONS)
             ->orderBy('created_at', 'desc')
             ->limit(10)
             ->get(['id', 'action', 'description', 'user_name', 'entity_type', 'created_at'])

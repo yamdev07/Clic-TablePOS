@@ -132,14 +132,14 @@ class DashboardApiTest extends TestCase
         ]);
     }
 
-    private function log(Restaurant $restaurant, string $description, string $atUtc): ActivityLog
+       private function log(Restaurant $restaurant, string $description, string $atUtc, string $action = 'order.created'): ActivityLog
     {
         $log = new ActivityLog([
             'id' => (string) Str::uuid(),
             'restaurant_id' => $restaurant->id,
             'user_id' => $this->admin->id,
             'user_name' => 'Admin',
-            'action' => 'order.created',
+                       'action' => $action,
             'description' => $description,
             'entity_type' => 'order',
             'entity_id' => (string) Str::uuid(),
@@ -582,6 +582,19 @@ class DashboardApiTest extends TestCase
             );
         }
     }
+      public function test_activity_feed_only_keeps_operational_actions(): void
+    {
+        $this->log($this->restaurant, 'Commande créée', '2026-11-04 08:00:00');
+        $this->log($this->restaurant, 'Ajout d’un plat', '2026-11-04 08:01:00', 'order.item_added');
+        $this->log($this->restaurant, 'Menu modifié', '2026-11-04 08:02:00', 'menu.item_updated');
+
+        $this->loginAdmin();
+
+        $activity = $this->getJson('/api/dashboard')->assertOk()->json('activity');
+
+        $this->assertSame(['Commande créée'], array_column($activity, 'description'));
+    }
+
     // ── Commandes récentes ──
 
     public function test_recent_orders_list_the_five_latest_orders_of_the_restaurant(): void
