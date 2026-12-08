@@ -146,7 +146,14 @@ class TableController extends Controller
             return response()->json($table);
         }
 
-        $table->update(['status' => $request->status]);
+               $attributes = ['status' => $request->status];
+
+        // Une table libre ne pointe plus vers une commande
+        if ($request->status === 'free') {
+            $attributes['current_order_id'] = null;
+        }
+
+        $table->update($attributes);
 
         LogService::log($request, 'table.status_changed',
             "Table {$table->number} : {$old} → {$request->status}",
