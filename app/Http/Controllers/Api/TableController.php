@@ -148,6 +148,104 @@ class TableController extends Controller
 
         return response()->json(['space' => $name, 'tables' => $tables], 201);
     }
+        public function configureSpace(Request $request)
+    {
+        $this->ensureRole($request, ['admin', 'manager'], "Seuls l'administrateur et le gérant peuvent configurer les tables.");
+
+        $validated = $request->validate([
+            'space' => ['required', 'string', 'max:60'],
+            'tables' => ['required', 'array', 'min:1', 'max:50'],
+            'tables.*.capacity' => ['required', 'integer', 'min:1', 'max:20'],
+        ]);
+
+        $restaurantId = $request->user()->restaurant_id;
+        $space = $validated['space'];
+        $capacities = array_map(fn ($t) => (int) $t['capacity'], array_values($validated['tables']));
+        $target = count($capacities);
+
+        $existing = Table::where('restaurant_id', $restaurantId)
+            ->where('space', $space)
+            ->get()
+            ->sortBy(fn ($t) => (int) $t->number)
+            ->values();
+
+        if ($existing->isEmpty()) {
+            return response()->json(['message' => 'Espace introuvable.'], 404);
+        }
+
+        $kept = $existing->take($target);
+        $excess = $existing->slice($target);
+
+        // Tout ou rien : une table à retirer qui n'est pas libre bloque toute la réduction
+        foreach ($excess as $table) {
+            if ($table->status !== 'free' || $table->current_order_id !== null || $table->orders()->exists()) {
+                return response()->json([
+                    'message' => "Impossible de réduire l'espace : la table {$table->number} a une commande ou n'est pas libre.",
+                ], 422);
+            }
+        }
+
+        $total = Table::where('restaurant_id', $restaurantId)->count();
+        $created = max(0, $target - $existing->count());
+        if ($total - $excess->count() + $created > 50) {
+            return response()->json([
+                'message' => 'Limite atteinte : maximum 50 tables par restaurant.',
+            ], 422);
+        }
+
+        DB::transaction(function () use ($restaurantId, $space, $capacities, $kept, $excess, $target) {
+            foreach ($kept as $i => $table) {
+                $table->update(['capacity' => $capacities[$i]]);
+            }
+
+            foreach ($excess as $table) {
+                $table->delete();
+            }
+
+            $lastNumber = Table::where('restaurant_id', $restaurantId)
+                ->pluck('number')
+                ->filter(fn ($n) => ctype_digit((string) $n))
+                ->map(fn ($n) => (int) $n)
+                ->max() ?? 0;
+
+            $taken = $kept->map(fn ($t) => [$t->x_position, $t->y_position])->all();
+
+            for ($i = $kept->count(); $i < $target; $i++) {
+                $n = 0;
+                do {
+                    $x = 40 + ($n % 6) * 145;
+                    $y = 40 + intdiv($n, 6) * 145;
+                    $n++;
+                    $free = collect($taken)->every(fn ($p) => abs($p[0] - $x) >= 118 || abs($p[1] - $y) >= 118);
+                } while (! $free);
+                $taken[] = [$x, $y];
+
+                Table::create([
+                    'id' => (string) Str::uuid(),
+                    'restaurant_id' => $restaurantId,
+                    'number' => (string) (++$lastNumber),
+                    'space' => $space,
+                    'capacity' => $capacities[$i],
+                    'status' => 'free',
+                    'x_position' => $x,
+                    'y_position' => $y,
+                    'qr_code' => 'https://clicettable.com/t/'.Str::random(8),
+                ]);
+            }
+        });
+
+        LogService::log($request, 'space.configured',
+            "Espace {$space} configuré ({$target} tables)",
+            'table', null);
+
+        return response()->json([
+            'space' => $space,
+            'tables' => Table::where('restaurant_id', $restaurantId)
+                ->where('space', $space)
+                ->orderBy('number')
+                ->get(),
+        ]);
+    }
 
    public function update(Request $request, Table $table)
     {

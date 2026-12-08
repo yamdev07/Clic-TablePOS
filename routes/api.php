@@ -61,6 +61,7 @@ Route::middleware(['auth:sanctum', 'active', 'tenant'])->group(function () {
     Route::get('/tables/layout', [TableController::class, 'layout']);
     Route::put('/tables/layout', [TableController::class, 'updateLayout']);
         Route::post('/tables/spaces', [TableController::class, 'createSpace']);
+            Route::put('/tables/spaces/config', [TableController::class, 'configureSpace']);
     Route::patch('/tables/{table}/rotate', [TableController::class, 'rotate']);
     Route::patch('/tables/{table}/model', [TableController::class, 'updateModel']);
     Route::get('/tables/{table}', [TableController::class, 'show']);
