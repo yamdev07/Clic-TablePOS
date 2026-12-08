@@ -51,10 +51,11 @@ class TableController extends Controller
     }
 
     public function store(Request $request)
-    {
-        $request->validate([
+    {        $request->validate([
             'number' => 'required|string',
             'capacity' => 'integer|min:1|max:20',
+            'x_position' => 'nullable|integer|min:0|max:2000',
+            'y_position' => 'nullable|integer|min:0|max:2000',
         ]);
 
         $restaurantId = $request->user()->restaurant_id;
@@ -72,6 +73,8 @@ class TableController extends Controller
             'number' => $request->number,
             'capacity' => $request->capacity ?? 4,
             'status' => 'free',
+                        'x_position' => $request->integer('x_position'),
+            'y_position' => $request->integer('y_position'),
             'qr_code' => 'https://clicettable.com/t/'.Str::random(8),
         ]);
 
