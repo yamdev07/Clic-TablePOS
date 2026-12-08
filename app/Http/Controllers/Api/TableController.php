@@ -23,7 +23,10 @@ class TableController extends Controller
             404
         );
     }
-
+    private function ensureRole(Request $request, array $roles, string $message): void
+    {
+        abort_unless(in_array($request->user()->role, $roles, true), 403, $message);
+    }
     /** Broadcast silencieux — ne casse pas la réponse si Reverb est absent. */
     private function tryBroadcast(callable $fn): void
     {
@@ -51,7 +54,8 @@ class TableController extends Controller
     }
 
     public function store(Request $request)
-    {        $request->validate([
+    {           $this->ensureRole($request, ['admin', 'manager'], "Seuls l'administrateur et le gérant peuvent créer une table.");
+             $request->validate([
             'number' => 'required|string',
             'capacity' => 'integer|min:1|max:20',
             'x_position' => 'nullable|integer|min:0|max:2000',
@@ -88,7 +92,7 @@ class TableController extends Controller
     public function update(Request $request, Table $table)
     {
         $this->ensureTableBelongsToRestaurant($request, $table);
-        $old = $table->only(['number', 'capacity']);
+        $this->ensureRole($request, ['admin', 'manager'], "Seuls l'administrateur et le gérant peuvent modifier une table.");        $old = $table->only(['number', 'capacity']);
         $table->update($request->only(['number', 'capacity', 'x_position', 'y_position']));
 
         LogService::log($request, 'table.updated',
@@ -101,6 +105,7 @@ class TableController extends Controller
     public function destroy(Table $table, Request $request)
     {
         $this->ensureTableBelongsToRestaurant($request, $table);
+                $this->ensureRole($request, ['admin', 'manager'], "Seuls l'administrateur et le gérant peuvent supprimer une table.");
 
         // Empêcher la suppression si la table possède des commandes
         if ($table->orders()->exists()) {
@@ -130,6 +135,7 @@ class TableController extends Controller
     public function updateStatus(Request $request, Table $table)
     {
         $this->ensureTableBelongsToRestaurant($request, $table);
+                $this->ensureRole($request, ['admin', 'manager', 'waiter'], "Seuls l'administrateur, le gérant et le serveur peuvent changer le statut d'une table.");
         $request->validate([
             'status' => 'required|in:free,occupied,reserved,dirty',
         ]);
