@@ -93,6 +93,61 @@ class TableController extends Controller
 
         return response()->json($table, 201);
     }
+        public function createSpace(Request $request)
+    {
+        $this->ensureRole($request, ['admin', 'manager'], "Seuls l'administrateur et le gérant peuvent créer un espace.");
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:60'],
+            'table_count' => ['required', 'integer', 'min:1', 'max:30'],
+        ]);
+
+        $restaurantId = $request->user()->restaurant_id;
+        $name = $validated['name'];
+        $count = $validated['table_count'];
+
+        if (Table::where('restaurant_id', $restaurantId)->where('space', $name)->exists()) {
+            return response()->json(['message' => 'Un espace porte déjà ce nom.'], 422);
+        }
+
+        if (Table::where('restaurant_id', $restaurantId)->count() + $count > 50) {
+            return response()->json([
+                'message' => 'Limite atteinte : maximum 50 tables par restaurant.',
+            ], 422);
+        }
+
+        // Les numéros restent uniques par restaurant : on continue après le plus grand
+        $lastNumber = Table::where('restaurant_id', $restaurantId)
+            ->pluck('number')
+            ->filter(fn ($n) => ctype_digit((string) $n))
+            ->map(fn ($n) => (int) $n)
+            ->max() ?? 0;
+
+        $tables = DB::transaction(function () use ($restaurantId, $name, $count, $lastNumber) {
+            $created = [];
+            for ($i = 0; $i < $count; $i++) {
+                $created[] = Table::create([
+                    'id' => (string) Str::uuid(),
+                    'restaurant_id' => $restaurantId,
+                    'number' => (string) ($lastNumber + $i + 1),
+                    'space' => $name,
+                    'capacity' => 4,
+                    'status' => 'free',
+                    'x_position' => 40 + ($i % 6) * 145,
+                    'y_position' => 40 + intdiv($i, 6) * 145,
+                    'qr_code' => 'https://clicettable.com/t/'.Str::random(8),
+                ]);
+            }
+
+            return $created;
+        });
+
+        LogService::log($request, 'space.created',
+            "Espace {$name} créé ({$count} tables)",
+            'table', null);
+
+        return response()->json(['space' => $name, 'tables' => $tables], 201);
+    }
 
    public function update(Request $request, Table $table)
     {
