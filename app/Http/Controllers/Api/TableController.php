@@ -146,14 +146,21 @@ class TableController extends Controller
             return response()->json($table);
         }
 
-               $attributes = ['status' => $request->status];
-
-        // Une table libre ne pointe plus vers une commande
-        if ($request->status === 'free') {
-            $attributes['current_order_id'] = null;
+                    // Une table devient occupée par une commande, jamais à la main
+        if ($request->status === 'occupied') {
+            return response()->json([
+                'message' => 'Une table devient occupée par une commande, pas à la main.',
+            ], 422);
         }
 
-        $table->update($attributes);
+        // Tant qu'une commande est en cours, le statut suit la commande
+        if ($table->current_order_id !== null) {
+            return response()->json([
+                'message' => 'Cette table a une commande en cours : son statut ne peut pas être changé à la main.',
+            ], 422);
+        }
+
+        $table->update(['status' => $request->status]);
 
         LogService::log($request, 'table.status_changed',
             "Table {$table->number} : {$old} → {$request->status}",
