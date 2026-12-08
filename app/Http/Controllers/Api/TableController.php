@@ -7,6 +7,7 @@ use App\Events\TableStatusChanged;
 use App\Http\Controllers\Controller;
 use App\Models\Table;
 use App\Services\LogService;
+use Illuminate\Validation\Rule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -56,7 +57,11 @@ class TableController extends Controller
     public function store(Request $request)
     {           $this->ensureRole($request, ['admin', 'manager'], "Seuls l'administrateur et le gérant peuvent créer une table.");
              $request->validate([
-            'number' => 'required|string',
+                       'number' => [
+                'required',
+                'string',
+                Rule::unique('tables', 'number')->where('restaurant_id', $request->user()->restaurant_id),
+            ],
             'capacity' => 'integer|min:1|max:20',
             'x_position' => 'nullable|integer|min:0|max:2000',
             'y_position' => 'nullable|integer|min:0|max:2000',
@@ -89,11 +94,26 @@ class TableController extends Controller
         return response()->json($table, 201);
     }
 
-    public function update(Request $request, Table $table)
+   public function update(Request $request, Table $table)
     {
         $this->ensureTableBelongsToRestaurant($request, $table);
-        $this->ensureRole($request, ['admin', 'manager'], "Seuls l'administrateur et le gérant peuvent modifier une table.");        $old = $table->only(['number', 'capacity']);
-        $table->update($request->only(['number', 'capacity', 'x_position', 'y_position']));
+        $this->ensureRole($request, ['admin', 'manager'], "Seuls l'administrateur et le gérant peuvent modifier une table.");
+
+        $validated = $request->validate([
+            'number' => [
+                'sometimes',
+                'string',
+                Rule::unique('tables', 'number')
+                    ->where('restaurant_id', $request->user()->restaurant_id)
+                    ->ignore($table->id, 'id'),
+            ],
+            'capacity' => 'sometimes|integer|min:1|max:20',
+            'x_position' => 'nullable|integer|min:0|max:2000',
+            'y_position' => 'nullable|integer|min:0|max:2000',
+        ]);
+
+        $old = $table->only(['number', 'capacity']);
+        $table->update($validated);
 
         LogService::log($request, 'table.updated',
             "Table {$table->number} modifiée",
@@ -138,6 +158,15 @@ class TableController extends Controller
                 $this->ensureRole($request, ['admin', 'manager', 'waiter'], "Seuls l'administrateur, le gérant et le serveur peuvent changer le statut d'une table.");
         $request->validate([
             'status' => 'required|in:free,occupied,reserved,dirty',
+        ]);
+                $request->validate([
+            'number' => [
+                'sometimes',
+                'string',
+                Rule::unique('tables', 'number')
+                    ->where('restaurant_id', $request->user()->restaurant_id)
+                    ->ignore($table->id, 'id'),
+            ],
         ]);
 
         $old = $table->status;
