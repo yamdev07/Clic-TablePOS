@@ -287,9 +287,15 @@ class TableController extends Controller
             ], 422);
         }
 
+            // Seule une table libre se supprime
+        if ($table->status !== 'free' || $table->current_order_id !== null) {
+            return response()->json([
+                'message' => 'Seule une table libre peut être supprimée.',
+            ], 422);
+        }
+
         $tableNumber = $table->number;
         $tableId = $table->id;
-
         // Supprimer la table
         $table->delete();
 
