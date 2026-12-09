@@ -60,8 +60,12 @@ class TableController extends Controller
                        'number' => [
                 'required',
                 'string',
-                Rule::unique('tables', 'number')->where('restaurant_id', $request->user()->restaurant_id),
+                         Rule::unique('tables', 'number')->where(fn ($q) => $q
+                    ->where('restaurant_id', $request->user()->restaurant_id)
+                    ->where('space', $request->input('space') ?: 'Salle principale')
+                    ->whereNull('deleted_at')),
             ],
+            'space' => ['nullable', 'string', 'max:60'],
             'capacity' => 'integer|min:1|max:20',
             'x_position' => 'nullable|integer|min:0|max:2000',
             'y_position' => 'nullable|integer|min:0|max:2000',
@@ -79,7 +83,8 @@ class TableController extends Controller
         $table = Table::create([
             'id' => (string) Str::uuid(),
             'restaurant_id' => $request->user()->restaurant_id,
-            'number' => $request->number,
+                      'number' => $request->number,
+            'space' => $request->input('space') ?: 'Salle principale',
             'capacity' => $request->capacity ?? 4,
             'status' => 'free',
                         'x_position' => $request->integer('x_position'),
@@ -116,12 +121,8 @@ class TableController extends Controller
             ], 422);
         }
 
-        // Les numéros restent uniques par restaurant : on continue après le plus grand
-      $lastNumber = Table::withTrashed()->where('restaurant_id', $restaurantId)
-            ->pluck('number')
-            ->filter(fn ($n) => ctype_digit((string) $n))
-            ->map(fn ($n) => (int) $n)
-            ->max() ?? 0;
+               // Chaque espace numérote ses tables à partir de 1
+        $lastNumber = 0;
 
         $tables = DB::transaction(function () use ($restaurantId, $name, $count, $lastNumber) {
             $created = [];
@@ -202,7 +203,8 @@ class TableController extends Controller
                 $table->delete();
             }
 
-         $lastNumber = Table::withTrashed()->where('restaurant_id', $restaurantId)
+                    $lastNumber = Table::where('restaurant_id', $restaurantId)
+                ->where('space', $space)
                 ->pluck('number')
                 ->filter(fn ($n) => ctype_digit((string) $n))
                 ->map(fn ($n) => (int) $n)
@@ -256,8 +258,11 @@ class TableController extends Controller
             'number' => [
                 'sometimes',
                 'string',
-                Rule::unique('tables', 'number')
-                    ->where('restaurant_id', $request->user()->restaurant_id)
+                              Rule::unique('tables', 'number')
+                    ->where(fn ($q) => $q
+                        ->where('restaurant_id', $request->user()->restaurant_id)
+                        ->where('space', $table->space)
+                        ->whereNull('deleted_at'))
                     ->ignore($table->id, 'id'),
             ],
             'capacity' => 'sometimes|integer|min:1|max:20',

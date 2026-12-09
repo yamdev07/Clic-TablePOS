@@ -17,6 +17,7 @@ class Table extends Model
     public $incrementing = false;
 
     protected $keyType = 'string';
+        protected $hidden = ['active_number'];
 
     protected $fillable = [
         'id', 'restaurant_id', 'number','space', 'name', 'capacity', 'status', 'rotation', 'shape', 'size_label',

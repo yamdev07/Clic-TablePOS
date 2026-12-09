@@ -54,7 +54,7 @@ class TableSpaceTest extends TestCase
             ->assertCreated();
 
         $this->assertCount(3, $response->json('tables'));
-        $this->assertSame(['3', '4', '5'], collect($response->json('tables'))->pluck('number')->all());
+             $this->assertSame(['1', '2', '3'], collect($response->json('tables'))->pluck('number')->all());
 
         foreach ($response->json('tables') as $table) {
             $this->assertSame('Terrasse', $table['space']);

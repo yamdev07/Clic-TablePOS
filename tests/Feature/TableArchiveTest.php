@@ -102,15 +102,15 @@ class TableArchiveTest extends TestCase
         }
     }
 
-    public function test_the_number_of_an_archived_table_stays_reserved(): void
+       public function test_the_number_of_an_archived_table_can_be_reused(): void
     {
         $table = $this->makeTable('5');
         $this->deleteJson("/api/tables/{$table->id}")->assertNoContent();
 
-        $this->postJson('/api/tables', ['number' => '5', 'capacity' => 4])->assertStatus(422);
+        $this->postJson('/api/tables', ['number' => '5', 'capacity' => 4])->assertCreated();
     }
 
-    public function test_new_space_numbers_continue_after_the_archived_ones(): void
+    public function test_a_new_space_starts_at_one_even_after_archived_tables(): void
     {
         $this->makeTable('1');
         $archived = $this->makeTable('9');
@@ -118,13 +118,13 @@ class TableArchiveTest extends TestCase
 
         $response = $this->postJson('/api/tables/spaces', ['name' => 'Terrasse', 'table_count' => 2])->assertCreated();
 
-        $this->assertSame(['10', '11'], collect($response->json('tables'))->pluck('number')->all());
+        $this->assertSame(['1', '2'], collect($response->json('tables'))->pluck('number')->all());
     }
 
-    public function test_the_space_configuration_numbering_also_skips_archived_numbers(): void
+    public function test_the_space_configuration_reuses_the_number_of_an_archived_table(): void
     {
         $this->makeTable('1', ['space' => 'Terrasse']);
-        $archived = $this->makeTable('9');
+        $archived = $this->makeTable('2', ['space' => 'Terrasse']);
         $this->deleteJson("/api/tables/{$archived->id}")->assertNoContent();
 
         $response = $this->putJson('/api/tables/spaces/config', [
@@ -132,7 +132,7 @@ class TableArchiveTest extends TestCase
             'tables' => [['capacity' => 4], ['capacity' => 4]],
         ])->assertOk();
 
-        $this->assertSame(['1', '10'], collect($response->json('tables'))->pluck('number')->all());
+        $this->assertSame(['1', '2'], collect($response->json('tables'))->pluck('number')->all());
     }
 
     public function test_a_free_table_with_finished_orders_can_be_removed_by_the_space_configuration(): void
