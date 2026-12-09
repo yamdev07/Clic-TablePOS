@@ -6,14 +6,14 @@ namespace App\Models;
 
 use App\Events\TableStatusChanged;
 use App\Models\Concerns\BelongsToRestaurant;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 class Table extends Model
 {
-    use BelongsToRestaurant, HasFactory;
-
+       use BelongsToRestaurant, HasFactory, SoftDeletes;
     public $incrementing = false;
 
     protected $keyType = 'string';

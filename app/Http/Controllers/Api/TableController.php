@@ -117,7 +117,7 @@ class TableController extends Controller
         }
 
         // Les numéros restent uniques par restaurant : on continue après le plus grand
-        $lastNumber = Table::where('restaurant_id', $restaurantId)
+      $lastNumber = Table::withTrashed()->where('restaurant_id', $restaurantId)
             ->pluck('number')
             ->filter(fn ($n) => ctype_digit((string) $n))
             ->map(fn ($n) => (int) $n)
@@ -178,7 +178,7 @@ class TableController extends Controller
 
         // Tout ou rien : une table à retirer qui n'est pas libre bloque toute la réduction
         foreach ($excess as $table) {
-            if ($table->status !== 'free' || $table->current_order_id !== null || $table->orders()->exists()) {
+            if ($table->status !== 'free' || $table->current_order_id !== null || $table->orders()->whereNotIn('status', ['paid', 'cancelled'])->exists()) {
                 return response()->json([
                     'message' => "Impossible de réduire l'espace : la table {$table->number} a une commande ou n'est pas libre.",
                 ], 422);
@@ -202,7 +202,7 @@ class TableController extends Controller
                 $table->delete();
             }
 
-            $lastNumber = Table::where('restaurant_id', $restaurantId)
+         $lastNumber = Table::withTrashed()->where('restaurant_id', $restaurantId)
                 ->pluck('number')
                 ->filter(fn ($n) => ctype_digit((string) $n))
                 ->map(fn ($n) => (int) $n)
@@ -280,10 +280,10 @@ class TableController extends Controller
         $this->ensureTableBelongsToRestaurant($request, $table);
                 $this->ensureRole($request, ['admin', 'manager'], "Seuls l'administrateur et le gérant peuvent supprimer une table.");
 
-        // Empêcher la suppression si la table possède des commandes
-        if ($table->orders()->exists()) {
+               // Une commande pas terminée bloque la suppression ; l'historique est conservé (archivage)
+        if ($table->orders()->whereNotIn('status', ['paid', 'cancelled'])->exists()) {
             return response()->json([
-                'message' => 'Impossible de supprimer une table associée à des commandes. Conservez-la pour préserver l’historique.',
+                'message' => "Une commande de cette table n'est pas terminée : elle ne peut pas être supprimée.",
             ], 422);
         }
 

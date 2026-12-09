@@ -96,8 +96,8 @@ class TableSpaceConfigTest extends TestCase
         $this->configure('Terrasse', [6])->assertOk();
 
         $this->assertSame(6, $keep->fresh()->capacity);
-        $this->assertDatabaseMissing('tables', ['id' => $drop4->id]);
-        $this->assertDatabaseMissing('tables', ['id' => $drop5->id]);
+               $this->assertSoftDeleted('tables', ['id' => $drop4->id]);
+        $this->assertSoftDeleted('tables', ['id' => $drop5->id]);
         $this->assertSame(2, Table::where('restaurant_id', $this->restaurant->id)->count());
     }
 

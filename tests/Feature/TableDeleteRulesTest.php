@@ -46,7 +46,7 @@ class TableDeleteRulesTest extends TestCase
 
         $this->deleteJson("/api/tables/{$table->id}")->assertNoContent();
 
-        $this->assertDatabaseMissing('tables', ['id' => $table->id]);
+        $this->assertSoftDeleted('tables', ['id' => $table->id]);
     }
 
     public function test_reserved_and_dirty_tables_cannot_be_deleted(): void

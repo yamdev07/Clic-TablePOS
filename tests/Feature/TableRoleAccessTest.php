@@ -88,7 +88,7 @@ class TableRoleAccessTest extends TestCase
             $table = $this->makeTable("o{$i}");
             $this->actingAsRole($role);
             $this->deleteJson("/api/tables/{$table->id}")->assertNoContent();
-            $this->assertDatabaseMissing('tables', ['id' => $table->id]);
+                     $this->assertSoftDeleted('tables', ['id' => $table->id]);
         }
     }
 
