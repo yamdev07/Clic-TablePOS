@@ -74,7 +74,7 @@ class OrderController extends Controller
         }
 
               $orders = Order::with([
-            'table:id,number,capacity',
+                        'table:id,number,space,capacity',
             'user:id,name,role',
             'items:id,order_id,menu_item_id,item_name,quantity,unit_price,total_price,kitchen_status,out_of_stock_at',
             'items.menuItem:id,preparation_time',

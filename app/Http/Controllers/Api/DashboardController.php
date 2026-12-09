@@ -68,14 +68,15 @@ class DashboardController extends Controller
     private function recentOrders(string $restaurantId): array
     {
         return Order::where('restaurant_id', $restaurantId)
-            ->with(['table:id,number', 'user:id,name'])
+                      ->with(['table:id,number,space', 'user:id,name'])
             ->orderBy('created_at', 'desc')
             ->limit(5)
             ->get(['id', 'order_number', 'table_id', 'user_id', 'status', 'total', 'created_at'])
             ->map(fn ($order) => [
                 'id' => $order->id,
                 'order_number' => $order->order_number,
-                'table_number' => $order->table?->number,
+                               'table_number' => $order->table?->number,
+                'table_space' => $order->table?->space,
                 'server_name' => $order->user?->name,
                 'total' => (int) $order->total,
                 'status' => $order->status,

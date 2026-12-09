@@ -643,7 +643,7 @@ class DashboardApiTest extends TestCase
 
         foreach ($recent as $order) {
             $this->assertSame(
-                ['id', 'order_number', 'table_number', 'server_name', 'total', 'status', 'created_at'],
+                             ['id', 'order_number', 'table_number', 'table_space', 'server_name', 'total', 'status', 'created_at'],
                 array_keys($order)
             );
         }
