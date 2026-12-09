@@ -53,7 +53,7 @@ class PaymentsHistoryController extends Controller
             ->where('status', 'completed')
                        ->with([
                 'order:id,order_number,restaurant_id,table_id,user_id,created_at',
-                'order.table:id,number',
+                              'order.table:id,number,space',
                 'order.user:id,name',
                 'user:id,name',
                 'cashSession:id,code,cash_register_id',
@@ -124,12 +124,14 @@ class PaymentsHistoryController extends Controller
             'cashier' => $p->user ? ['id' => $p->user->id, 'name' => $p->user->name] : null,
             'created_at' => $p->created_at?->toIso8601String(),
             'table_number' => $p->order?->table?->number,
+                        'table_space' => $p->order?->table?->space,
             'waiter_name' => $p->order?->user?->name,
             'order_created_at' => $p->order?->created_at?->toIso8601String(),
             'orders' => [[
                 'order_id' => $p->order_id,
                 'order_number' => $p->order?->order_number,
                 'table_number' => $p->order?->table?->number,
+                            'table_space' => $p->order?->table?->space,
                 'amount' => (int) $p->amount,
             ]],
         ];
@@ -151,12 +153,14 @@ class PaymentsHistoryController extends Controller
             'cashier' => $first->user ? ['id' => $first->user->id, 'name' => $first->user->name] : null,
              'created_at' => $first->created_at?->toIso8601String(),
             'table_number' => $first->order?->table?->number,
+            'table_space' => $first->order?->table?->space,
             'waiter_name' => $first->order?->user?->name,
             'order_created_at' => $first->order?->created_at?->toIso8601String(),
             'orders' => $groupPayments->map(fn ($p) => [
                 'order_id' => $p->order_id,
                 'order_number' => $p->order?->order_number,
                 'table_number' => $p->order?->table?->number,
+                'table_space' => $p->order?->table?->space,
                 'amount' => (int) $p->amount,
             ])->values()->all(),
         ];

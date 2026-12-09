@@ -52,7 +52,7 @@ class CollectionRequestController extends Controller
 
         $query = CollectionRequest::query()
             ->where('restaurant_id', $request->user()->restaurant_id)
-            ->with(['orders', 'table:id,number', 'requester:id,name'])
+            ->with(['orders', 'table:id,number,space', 'requester:id,name'])
             ->orderBy('created_at', 'desc');
 
         if ($request->filled('status')) {
@@ -76,7 +76,7 @@ class CollectionRequestController extends Controller
             403
         );
 
-        $collectionRequest->load(['orders', 'table:id,number', 'requester:id,name']);
+        $collectionRequest->load(['orders', 'table:id,number,space', 'requester:id,name']);
 
         return response()->json($this->serialize($collectionRequest));
     }
@@ -176,7 +176,7 @@ class CollectionRequestController extends Controller
             return $collectionRequest;
         });
 
-        $collectionRequest->load(['orders', 'table:id,number', 'requester:id,name']);
+        $collectionRequest->load(['orders', 'table:id,number,space', 'requester:id,name']);
 
 
         CashUpdated::notify($restaurantId, 'collection_request.created');
@@ -220,7 +220,7 @@ class CollectionRequestController extends Controller
             return response()->json(['success' => false, 'message' => $error], 422);
         }
 
-        $collectionRequest->refresh()->load(['orders', 'table:id,number', 'requester:id,name']);
+        $collectionRequest->refresh()->load(['orders', 'table:id,number,space', 'requester:id,name']);
 
 
         CashUpdated::notify($collectionRequest->restaurant_id, 'collection_request.cancelled');
@@ -360,7 +360,7 @@ class CollectionRequestController extends Controller
             return response()->json(['success' => false, 'message' => $error], 422);
         }
 
-        $collectionRequest->refresh()->load(['orders', 'table:id,number', 'requester:id,name']);
+        $collectionRequest->refresh()->load(['orders', 'table:id,number,space', 'requester:id,name']);
 
 
         CashUpdated::notify($restaurantId, 'collection_request.validated');
@@ -375,7 +375,7 @@ class CollectionRequestController extends Controller
             'id' => $collectionRequest->id,
             'restaurant_id' => $collectionRequest->restaurant_id,
             'table' => $collectionRequest->table
-                ? ['id' => $collectionRequest->table->id, 'number' => $collectionRequest->table->number]
+                ? ['id' => $collectionRequest->table->id, 'number' => $collectionRequest->table->number, 'space' => $collectionRequest->table->space]
                 : null,
             'requested_by' => $collectionRequest->requested_by,
             'requester' => $collectionRequest->requester
