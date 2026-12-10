@@ -144,7 +144,7 @@ class ReceiptController extends Controller
                 'id' => $order->id,
                 'order_number' => $order->order_number,
                 'type' => $order->type ?? 'dine_in',
-                'table' => $order->table ? ['number' => $order->table->number] : null,
+                               'table' => $order->table ? ['number' => $order->table->number, 'space' => $order->table->space] : null,
                 'guest_count' => $order->guest_count,
                 'opened_at' => $order->created_at?->setTimezone(self::TZ)->toIso8601String(),
                 'completed_at' => $order->completed_at?->setTimezone(self::TZ)->toIso8601String(),
