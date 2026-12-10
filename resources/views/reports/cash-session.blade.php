@@ -109,7 +109,7 @@
         <tr>
             <td>
                 #{{ $payment['order_number'] ?? '' }}
-                · {{ isset($payment['table_number']) && $payment['table_number'] !== null ? 'Table '.$payment['table_number'] : 'À emporter' }}
+                · {{ isset($payment['table_number']) && $payment['table_number'] !== null ? 'Table '.$payment['table_number'].(! empty($payment['table_space']) ? ' · '.$payment['table_space'] : '') : 'À emporter' }}
                 <br><span class="muted">{{ $payment['cashier'] ?? '' }} · {{ $when($payment['paid_at'] ?? null) }}</span>
             </td>
             <td class="right ok">+{{ $money($payment['amount'] ?? 0) }}</td>
