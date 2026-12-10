@@ -116,7 +116,7 @@
         <tr>
             <td>#{{ $ticket['order_number'] ?? '' }}</td>
             <td>{{ $when($ticket['paid_at'] ?? null) }}</td>
-            <td>{{ isset($ticket['table_number']) && $ticket['table_number'] !== null ? 'Table '.$ticket['table_number'] : 'À emporter' }}</td>
+            <td>{{ isset($ticket['table_number']) && $ticket['table_number'] !== null ? 'Table '.$ticket['table_number'].(! empty($ticket['table_space']) ? ' · '.$ticket['table_space'] : '') : 'À emporter' }}</td>
             <td>{{ $ticket['waiter_name'] ?? '' }}</td>
             <td>
                 @foreach ($ticket['payments'] ?? [] as $payment)

@@ -209,7 +209,7 @@ class StatsController extends Controller
             ->where('status', 'paid')
             ->whereBetween('completed_at', [$fromUtc, $toUtc])
             ->with([
-                'table:id,number',
+                               'table:id,number,space',
                 'user:id,name',
                 'payments' => fn ($q) => $q->where('status', 'completed')->orderBy('created_at'),
             ])
@@ -298,6 +298,7 @@ class StatsController extends Controller
             'order_id' => $order->id,
             'order_number' => $order->order_number,
             'table_number' => $order->table?->number,
+            'table_space' => $order->table?->space,
             'waiter_name' => $order->user?->name,
             'opened_at' => $order->created_at?->toIso8601String(),
             'paid_at' => $order->completed_at?->toIso8601String(),

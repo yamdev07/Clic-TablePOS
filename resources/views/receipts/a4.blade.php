@@ -56,7 +56,7 @@
 <table>
     <tr><td>Commande</td><td class="right">#{{ $order['order_number'] ?? '' }}</td></tr>
     <tr><td>Type</td><td class="right">{{ ($order['type'] ?? '') === 'takeaway' ? 'À emporter' : 'Sur place' }}</td></tr>
-    <tr><td>Emplacement</td><td class="right">{{ ! empty($order['table']['number']) ? 'Table '.$order['table']['number'] : 'À emporter' }}</td></tr>
+    <tr><td>Emplacement</td><td class="right">{{ ! empty($order['table']['number']) ? 'Table '.$order['table']['number'].(! empty($order['table']['space']) ? ' · '.$order['table']['space'] : '') : 'À emporter' }}</td></tr>
     @if (isset($order['guest_count']))
         <tr><td>Couverts</td><td class="right">{{ $order['guest_count'] }}</td></tr>
     @endif

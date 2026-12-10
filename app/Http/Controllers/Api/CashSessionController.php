@@ -306,13 +306,14 @@ class CashSessionController extends Controller
             'cash_payments' => $session->payments()
                 ->where('method', 'cash')
                 ->where('status', 'completed')
-                ->with(['order:id,order_number,table_id', 'order.table:id,number', 'user:id,name'])
+                ->with(['order:id,order_number,table_id', 'order.table:id,number,space', 'user:id,name'])
                 ->orderBy('created_at')
                 ->get()
                 ->map(fn ($p) => [
                     'id' => $p->id,
                     'order_number' => $p->order?->order_number,
                     'table_number' => $p->order?->table?->number,
+                    'table_space' => $p->order?->table?->space,
                     'amount' => (int) $p->amount,
                     'paid_at' => $p->created_at?->toIso8601String(),
                     'cashier' => $p->user?->name,

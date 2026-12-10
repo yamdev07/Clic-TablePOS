@@ -38,7 +38,7 @@
 <div class="center bold">
     @if ($preview) APERÇU PROVISOIRE @else FACTURE N° {{ $receipt['receipt_number'] ?? '' }} @endif
 </div>
-<div>Commande #{{ $order['order_number'] ?? '' }} · {{ ! empty($order['table']['number']) ? 'Table '.$order['table']['number'] : 'À emporter' }}</div>
+<div>Commande #{{ $order['order_number'] ?? '' }} · {{ ! empty($order['table']['number']) ? 'Table '.$order['table']['number'].(! empty($order['table']['space']) ? ' · '.$order['table']['space'] : '') : 'À emporter' }}</div>
 <div>{{ $when($receipt['issued_at'] ?? null) }} · {{ $order['waiter']['name'] ?? '' }}</div>
 <div class="line"></div>
 
