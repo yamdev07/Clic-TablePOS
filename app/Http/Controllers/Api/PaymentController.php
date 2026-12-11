@@ -106,6 +106,8 @@ class PaymentController extends Controller
                     ]);
                 }
             }
+                        // Une caissière doit avoir sa propre session ouverte pour encaisser, quel que soit le moyen de paiement
+            CashSessionResolver::ensureCanCollect($request->user(), $restaurantId);
                        // Lien automatique avec la session de caisse (espèces seulement)
             $cashSessionId = null;
             if ($validated['method'] === 'cash') {

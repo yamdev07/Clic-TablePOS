@@ -39,7 +39,25 @@ class CashSessionResolver
 
         self::refuse('Plusieurs sessions de caisse sont ouvertes : ouvrez une session à votre nom pour encaisser en espèces.');
     }
+    /**
+     * Une caissière encaisse seulement avec sa propre session ouverte, quel que soit le moyen de paiement.
+     * Gérant et administrateur gardent la règle habituelle. Actif avec cash.require_open_session.
+     */
+    public static function ensureCanCollect(User $user, string $restaurantId): void
+    {
+        if (! config('cash.require_open_session') || $user->role !== 'cashier') {
+            return;
+        }
 
+        $hasOwn = CashSession::whereHas('cashRegister', fn ($q) => $q->where('restaurant_id', $restaurantId))
+            ->where('status', 'open')
+            ->where('opened_by', $user->id)
+            ->exists();
+
+        if (! $hasOwn) {
+            self::refuse("Vous n'avez pas de session de caisse ouverte à votre nom : ouvrez votre session pour encaisser.");
+        }
+    }
     private static function refuse(string $message): never
     {
         throw new HttpResponseException(response()->json(['message' => $message], 422));

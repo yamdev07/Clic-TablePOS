@@ -156,7 +156,7 @@ class PaymentCashSessionLinkTest extends TestCase
     // 3. Contrainte active + pas de session → 422
     // ------------------------------------------------------------------
 
-    public function test_cash_payment_without_open_session_is_refused_when_required(): void
+   public function test_cash_payment_without_open_session_is_refused_when_required(): void
     {
         Config::set('cash.require_open_session', true);
 
@@ -165,7 +165,7 @@ class PaymentCashSessionLinkTest extends TestCase
 
         $this->pay($order)
             ->assertStatus(422)
-            ->assertJson(['message' => "Aucune session de caisse ouverte. Ouvrez la caisse avant d'encaisser en espèces."]);
+            ->assertJson(['message' => "Vous n'avez pas de session de caisse ouverte à votre nom : ouvrez votre session pour encaisser."]);
 
         $this->assertSame(0, $order->payments()->count());
     }

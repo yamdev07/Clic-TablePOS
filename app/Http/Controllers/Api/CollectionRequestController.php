@@ -299,6 +299,7 @@ class CollectionRequestController extends Controller
             }
 
                      // Espèces : rattacher les paiements à une session de caisse (même règle que l'encaissement direct)
+                                 CashSessionResolver::ensureCanCollect($request->user(), $restaurantId);
             $cashSessionId = null;
             if ($locked->method === 'cash') {
                 $cashSessionId = CashSessionResolver::forCash($request->user(), $restaurantId)?->id;
