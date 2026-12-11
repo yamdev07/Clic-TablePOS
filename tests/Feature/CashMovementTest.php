@@ -199,9 +199,10 @@ class CashMovementTest extends TestCase
     // 6. Fermeture prend en compte les mouvements
     // ------------------------------------------------------------------
 
-    public function test_close_takes_movements_into_account(): void
+     public function test_close_takes_movements_into_account(): void
     {
-        $this->actingAsRole('cashier');
+        $user = $this->actingAsRole('cashier');
+        $this->session->update(['opened_by' => $user->id]);
 
         // Ajouter : +10 000 (in), -5 000 (out) → solde théorique 50 000 + 10 000 - 5 000 = 55 000
         $this->postJson("/api/cash/sessions/{$this->session->id}/movements", [

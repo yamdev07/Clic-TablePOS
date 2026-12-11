@@ -88,6 +88,11 @@ class CashSessionController extends Controller
             403
         );
 
+              // Une caissière ne clôture que sa propre session ; gérant et admin clôturent toutes les sessions
+        if ($request->user()->role === 'cashier' && (string) $session->opened_by !== (string) $request->user()->id) {
+            abort(403, 'Une caissière ne peut clôturer que sa propre session.');
+        }
+
         if ($session->status !== 'open') {
             return response()->json(['message' => 'Cette session est déjà fermée.'], 422);
         }

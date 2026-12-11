@@ -150,6 +150,7 @@ class CashReportTest extends TestCase
     {
         $this->actingAsRole('cashier');
         $session = $this->createSession();
+        Sanctum::actingAs($this->cashier);
 
         // 2 paiements cash = 150 000 + 50 000 = 200 000
         $this->createPayment($session, 150000);
@@ -232,6 +233,7 @@ class CashReportTest extends TestCase
     {
         $this->actingAsRole('cashier');
         $session = $this->createSession();
+        Sanctum::actingAs($this->cashier);
         $this->createPayment($session, 100000);
 
         $this->postJson("/api/cash/sessions/{$session->id}/close", [
