@@ -249,7 +249,7 @@ class TableController extends Controller
         ]);
     }
 
-   public function update(Request $request, Table $table)
+      public function update(Request $request, Table $table)
     {
         $this->ensureTableBelongsToRestaurant($request, $table);
         $this->ensureRole($request, ['admin', 'manager'], "Seuls l'administrateur et le gérant peuvent modifier une table.");
@@ -258,7 +258,8 @@ class TableController extends Controller
             'number' => [
                 'sometimes',
                 'string',
-                              Rule::unique('tables', 'number')
+                'regex:/^[1-9][0-9]{0,2}$/',
+                Rule::unique('tables', 'number')
                     ->where(fn ($q) => $q
                         ->where('restaurant_id', $request->user()->restaurant_id)
                         ->where('space', $table->space)
@@ -268,6 +269,9 @@ class TableController extends Controller
             'capacity' => 'sometimes|integer|min:1|max:20',
             'x_position' => 'nullable|integer|min:0|max:2000',
             'y_position' => 'nullable|integer|min:0|max:2000',
+        ], [
+            'number.regex' => 'Le numéro doit être un nombre entier de 1 à 999.',
+            'number.unique' => 'Ce numéro est déjà utilisé par une autre table de cet espace.',
         ]);
 
         $old = $table->only(['number', 'capacity']);
