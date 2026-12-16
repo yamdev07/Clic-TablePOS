@@ -22,3 +22,5 @@ yarn-error.log
 /.vscode
 /.zed
 CONTEXTE.md
+/public/assets
+/public/index.html
