@@ -220,7 +220,7 @@ class MenuController extends Controller
         $itemName = $item->name;
         $itemId = $item->id;
 
-        $deleted = DB::transaction(function () use ($item) {
+                $outcome = DB::transaction(function () use ($item) {
             $orderIds = $item->orderItems()
                 ->pluck('order_id')
                 ->unique()
@@ -230,11 +230,13 @@ class MenuController extends Controller
                 ->lockForUpdate()
                 ->get();
 
-            if ($orders->contains(fn ($order) => $order->status !== 'open')) {
+            // Une commande en cours (cuisine, prête, servie mais pas encaissée) bloque la suppression
+            if ($orders->contains(fn ($order) => in_array($order->status, ['in_progress', 'ready', 'served'], true))) {
                 return false;
             }
 
-            foreach ($orders as $order) {
+            // Commandes pas encore lancées : le plat en est retiré
+            foreach ($orders->where('status', 'open') as $order) {
                 $order->items()
                     ->where('menu_item_id', $item->id)
                     ->delete();
@@ -242,14 +244,21 @@ class MenuController extends Controller
                 $order->recalculate();
             }
 
+            // Des commandes payées ou annulées l'utilisent encore : on l'archive, l'historique reste intact
+            if ($item->orderItems()->exists()) {
+                $item->update(['is_active' => false, 'is_available' => false]);
+
+                return 'archived';
+            }
+
             $item->delete();
 
-            return true;
+            return 'deleted';
         });
 
-        if (! $deleted) {
+        if ($outcome === false) {
             return response()->json([
-                'message' => 'Impossible de supprimer cet article : il est utilisé dans une commande déjà validée ou clôturée.',
+                'message' => 'Impossible de supprimer cet article : il est utilisé dans une commande en cours (en cuisine, prête ou servie et pas encore encaissée).',
             ], 422);
         }
 

@@ -162,4 +162,51 @@ class MenuItemDeletionTest extends TestCase
 
         $this->assertDatabaseCount('order_items', count($statuses));
     }
+        public function test_menu_item_used_only_in_paid_or_cancelled_orders_is_archived(): void
+    {
+        $paidItem = $this->addItemToOrder($this->createOrder('paid'), $this->menuItem);
+        $this->addItemToOrder($this->createOrder('cancelled'), $this->menuItem);
+
+        $this->deleteJson("/api/menu/{$this->menuItem->id}")
+            ->assertNoContent();
+
+        $this->assertDatabaseHas('menu_items', [
+            'id' => $this->menuItem->id,
+            'is_active' => false,
+            'is_available' => false,
+        ]);
+        $this->assertDatabaseCount('order_items', 2);
+        $this->assertDatabaseHas('order_items', [
+            'id' => $paidItem->id,
+            'item_name' => $this->menuItem->name,
+        ]);
+    }
+
+    public function test_archiving_removes_the_item_from_open_orders_but_keeps_paid_history(): void
+    {
+        $paidItem = $this->addItemToOrder($this->createOrder('paid'), $this->menuItem);
+        $this->addItemToOrder($this->createOrder('open'), $this->menuItem);
+
+        $this->deleteJson("/api/menu/{$this->menuItem->id}")
+            ->assertNoContent();
+
+        $this->assertDatabaseCount('order_items', 1);
+        $this->assertDatabaseHas('order_items', ['id' => $paidItem->id]);
+        $this->assertDatabaseHas('menu_items', [
+            'id' => $this->menuItem->id,
+            'is_active' => false,
+        ]);
+    }
+
+    public function test_a_served_order_still_blocks_deletion_even_with_paid_orders(): void
+    {
+        $this->addItemToOrder($this->createOrder('paid'), $this->menuItem);
+        $this->addItemToOrder($this->createOrder('served'), $this->menuItem);
+
+        $this->deleteJson("/api/menu/{$this->menuItem->id}")
+            ->assertUnprocessable();
+
+        $this->assertDatabaseHas('menu_items', ['id' => $this->menuItem->id]);
+        $this->assertDatabaseCount('order_items', 2);
+    }
 }
