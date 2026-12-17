@@ -192,7 +192,11 @@ class OrderController extends Controller
                     'message' => 'Cet article appartient à un autre restaurant.',
                 ], 404);
             }
-
+                         if (! $menuItem->is_active) {
+                return response()->json([
+                    'message' => "Ce plat n'est plus au menu.",
+                ], 422);
+            }
             $quantity = $request->quantity ?? 1;
             $restaurantId = $request->user()->restaurant_id;
 

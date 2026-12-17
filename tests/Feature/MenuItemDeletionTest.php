@@ -209,4 +209,31 @@ class MenuItemDeletionTest extends TestCase
         $this->assertDatabaseHas('menu_items', ['id' => $this->menuItem->id]);
         $this->assertDatabaseCount('order_items', 2);
     }
+        public function test_an_archived_menu_item_cannot_be_added_to_an_order(): void
+    {
+        $order = $this->createOrder('open');
+        $this->menuItem->update(['is_active' => false]);
+
+        $this->postJson("/api/orders/{$order->id}/items", [
+            'menu_item_id' => $this->menuItem->id,
+            'quantity' => 1,
+        ])
+            ->assertUnprocessable()
+            ->assertJson(['message' => "Ce plat n'est plus au menu."]);
+
+        $this->assertDatabaseCount('order_items', 0);
+    }
+
+    public function test_an_active_menu_item_can_still_be_added_to_an_order(): void
+    {
+        $order = $this->createOrder('open');
+        $this->menuItem->update(['is_active' => true]);
+
+        $this->postJson("/api/orders/{$order->id}/items", [
+            'menu_item_id' => $this->menuItem->id,
+            'quantity' => 1,
+        ])->assertCreated();
+
+        $this->assertDatabaseCount('order_items', 1);
+    }
 }
