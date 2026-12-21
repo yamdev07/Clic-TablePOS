@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\StockIngredient;
 use App\Models\StockMovement;
+use App\Models\StockRecipeLine;
 use App\Services\LogService;
 use App\Services\StockService;
 use Illuminate\Http\Request;
@@ -59,15 +60,35 @@ class StockIngredientController extends Controller
         ];
     }
 
-    public function index(Request $request)
+      public function index(Request $request)
     {
         $this->ensureRole($request, "Seuls l'administrateur et le gérant peuvent consulter le stock.");
 
-        $ingredients = StockIngredient::where('restaurant_id', $request->user()->restaurant_id)
+        $restaurantId = $request->user()->restaurant_id;
+
+        $ingredients = StockIngredient::where('restaurant_id', $restaurantId)
             ->orderBy('name')
             ->get();
 
-        return response()->json(['data' => $ingredients]);
+        $lines = StockRecipeLine::where('restaurant_id', $restaurantId)
+            ->get()
+            ->groupBy('stock_ingredient_id');
+
+        $data = $ingredients->map(function (StockIngredient $ingredient) use ($lines) {
+            $linked = $lines->get($ingredient->id, collect());
+
+            $preparations = $linked->map(fn (StockRecipeLine $line) => $line->quantity > 0
+                ? (int) floor(round(max(0, $ingredient->quantity) / $line->quantity, 6))
+                : 0);
+
+            return array_merge($ingredient->toArray(), [
+                'recipes_count' => $linked->count(),
+                'preparations_min' => $preparations->isEmpty() ? null : $preparations->min(),
+                'preparations_max' => $preparations->isEmpty() ? null : $preparations->max(),
+            ]);
+        });
+
+        return response()->json(['data' => $data->values()]);
     }
 
     public function store(Request $request, StockService $stock)
