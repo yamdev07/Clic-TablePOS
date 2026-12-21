@@ -10,6 +10,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\MenuItem;
+use App\Models\User;
+use App\Services\StockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -38,6 +40,15 @@ class KitchenController extends Controller
             (string) $item->order->restaurant_id === (string) $request->user()->restaurant_id,
             404
         );
+    }
+        /** La déduction du stock ne doit jamais empêcher la cuisine de travailler. */
+    private function deductStock(Order $order, ?User $actor): void
+    {
+        try {
+            app(StockService::class)->deductForOrder($order, $actor);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     public function startOrderCooking(Request $request, Order $order)
@@ -91,7 +102,7 @@ class KitchenController extends Controller
         });
 
         $order->refresh();
-
+        $this->deductStock($order, $request->user());
         $this->tryBroadcast(
             fn () => broadcast(
                 new KitchenOrderUpdated($order->fresh(['items', 'table']))
