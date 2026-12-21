@@ -16,6 +16,8 @@ class StockMovement extends Model
 
     public const TYPE_ADJUSTMENT = 'adjustment';
 
+    public const ADJUSTMENT_REASONS = ['Perte / Gaspillage', 'Casse', 'Péremption', 'Correction inventaire', 'Autre'];
+
     public $incrementing = false;
 
     protected $keyType = 'string';

@@ -21,6 +21,8 @@ use App\Http\Controllers\Api\RestaurantSettingsController;
 use App\Http\Controllers\Api\StatsController;
 use App\Http\Controllers\Api\SupplementController;
 use App\Http\Controllers\Api\StockIngredientController;
+use App\Http\Controllers\Api\StockAlertController;
+use App\Http\Controllers\Api\StockMovementController;
 use App\Http\Controllers\Api\StockRecipeController;
 use App\Http\Controllers\Api\TableController;
 use App\Http\Controllers\Api\UserController;
@@ -99,6 +101,12 @@ Route::middleware(['auth:sanctum', 'active', 'tenant'])->group(function () {
     Route::delete('/stock/ingredients/{ingredient}', [StockIngredientController::class, 'destroy']);
      Route::get('/stock/recipes', [StockRecipeController::class, 'index']);
     Route::put('/stock/recipes/{item}', [StockRecipeController::class, 'update']);
+        Route::post('/stock/ingredients/{ingredient}/restock', [StockMovementController::class, 'restock']);
+    Route::post('/stock/ingredients/{ingredient}/adjust', [StockMovementController::class, 'adjust']);
+    Route::get('/stock/movements', [StockMovementController::class, 'index']);
+    Route::get('/stock/alerts', [StockAlertController::class, 'index']);
+    Route::post('/stock/alerts/read-all', [StockAlertController::class, 'readAll']);
+    Route::patch('/stock/alerts/{alert}/read', [StockAlertController::class, 'markRead']);
 
     // Orders
     Route::get('/orders', [OrderController::class, 'index']);

@@ -65,6 +65,9 @@ public const CATEGORIES = ['Paiements', 'Commandes', 'Tables', 'Menu', 'Stock', 
         'menu.item_in_stock' => 'Menu',
         'supplement.created' => 'Supplément',
         'supplement.deleted' => 'Supplément',
+                'stock.restocked' => 'Ravitaillement',
+        'stock.adjusted' => 'Ajustement',
+        'stock.recipe_updated' => 'Recette',
     ];
 
     public static function categoryOf(string $action): string

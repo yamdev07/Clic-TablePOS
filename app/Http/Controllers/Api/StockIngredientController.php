@@ -131,6 +131,7 @@ class StockIngredientController extends Controller
 
             return $ingredient;
         });
+                $stock->syncAlert($ingredient->fresh());
 
         LogService::log($request, 'stock.ingredient_created',
             "Ingrédient « {$ingredient->name} » créé ({$ingredient->quantity} {$ingredient->unit})",
@@ -153,7 +154,8 @@ class StockIngredientController extends Controller
         ], $this->messages());
 
         $old = $ingredient->only(['name', 'category', 'min_threshold', 'preferred_supplier']);
-        $ingredient->update($validated);
+               $ingredient->update($validated);
+        app(StockService::class)->syncAlert($ingredient->fresh());
 
         LogService::log($request, 'stock.ingredient_updated',
             "Ingrédient « {$ingredient->name} » modifié",
@@ -173,7 +175,8 @@ class StockIngredientController extends Controller
         // Archivage : la ligne reste, l'historique des mouvements garde le nom de l'ingrédient.
         DB::transaction(function () use ($ingredient, $id) {
             $ingredient->delete();
-            DB::table('stock_recipe_lines')->where('stock_ingredient_id', $id)->delete();
+                       DB::table('stock_recipe_lines')->where('stock_ingredient_id', $id)->delete();
+            DB::table('stock_alerts')->where('stock_ingredient_id', $id)->delete();
         });
 
         LogService::log($request, 'stock.ingredient_deleted',

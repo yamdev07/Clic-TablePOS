@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\StockAlert;
 use App\Models\StockIngredient;
 use App\Models\StockMovement;
 use App\Models\StockRecipeLine;
@@ -16,6 +17,7 @@ class StockService
     /**
      * Applique un mouvement au stock d'un ingrédient et l'inscrit dans l'historique.
      * Le stock ne descend jamais sous 0 : le mouvement enregistre la variation réellement appliquée.
+     * L'alerte de l'ingrédient est ensuite mise à jour.
      *
      * $extra accepte : date, supplier, note, adjustment_reason, order_id, order_number.
      */
@@ -65,10 +67,75 @@ class StockService
                 'movement_date' => $extra['date'] ?? now()->toDateString(),
             ]);
 
+            $this->syncAlert($locked);
+
             $ingredient->refresh();
 
             return $movement;
         });
+    }
+
+    /**
+     * Met l'alerte de l'ingrédient en phase avec son stock : une seule alerte ouverte à la fois.
+     * Elle se crée sous le seuil, se met à jour, repasse « non lue » quand elle s'aggrave,
+     * et se lève dès que le stock repasse au-dessus du seuil.
+     */
+    public function syncAlert(StockIngredient $ingredient): void
+    {
+        $status = $ingredient->status;
+
+        $open = StockAlert::where('stock_ingredient_id', $ingredient->id)
+            ->whereNull('resolved_at')
+            ->orderByDesc('created_at')
+            ->first();
+
+        if ($status === 'ok') {
+            $open?->update(['resolved_at' => now()]);
+
+            return;
+        }
+
+        $quantity = round((float) $ingredient->quantity, 3);
+        $threshold = round((float) $ingredient->min_threshold, 3);
+
+        if ($open === null) {
+            StockAlert::create([
+                'restaurant_id' => $ingredient->restaurant_id,
+                'stock_ingredient_id' => $ingredient->id,
+                'status' => $status,
+                'remaining_quantity' => $quantity,
+                'min_threshold' => $threshold,
+                'is_read' => false,
+            ]);
+
+            return;
+        }
+
+        $worse = $open->status === 'low' && $status === 'out';
+
+        $open->update([
+            'status' => $status,
+            'remaining_quantity' => $quantity,
+            'min_threshold' => $threshold,
+            'is_read' => $worse ? false : $open->is_read,
+        ]);
+    }
+
+    /**
+     * Nombre de préparations que permet encore le stock, d'après les recettes qui utilisent l'ingrédient.
+     * Null quand l'ingrédient n'est dans aucune recette.
+     *
+     * @param  iterable<int, StockRecipeLine>  $lines
+     */
+    public function remainingPreparations(float $quantity, iterable $lines): ?int
+    {
+        $preparations = collect($lines)->map(
+            fn (StockRecipeLine $line) => $line->quantity > 0
+                ? (int) floor(round(max(0, $quantity) / $line->quantity, 6))
+                : 0
+        );
+
+        return $preparations->isEmpty() ? null : $preparations->min();
     }
 
     /**
