@@ -9,8 +9,7 @@ namespace App\Services;
  */
 class ActivityCatalog
 {
-    public const CATEGORIES = ['Paiements', 'Commandes', 'Tables', 'Menu', 'Paramètres', 'Connexions', 'Utilisateurs'];
-
+public const CATEGORIES = ['Paiements', 'Commandes', 'Tables', 'Menu', 'Stock', 'Paramètres', 'Connexions', 'Utilisateurs'];
     /** Partie de l'action avant le point -> catégorie. Une action inconnue tombe dans « Paramètres ». */
     private const BY_PREFIX = [
         'auth' => 'Connexions',
@@ -25,6 +24,7 @@ class ActivityCatalog
         'menu' => 'Menu',
         'category' => 'Menu',
         'supplement' => 'Menu',
+        'stock' => 'Stock',
         'user' => 'Utilisateurs',
         'cash_register' => 'Paramètres',
         'payment_number' => 'Paramètres',
@@ -39,6 +39,7 @@ class ActivityCatalog
         'Paramètres' => 'Configuration',
         'Connexions' => 'Connexion',
         'Utilisateurs' => 'Utilisateur',
+        'Stock' => 'Stock',
     ];
 
     private const BADGES = [

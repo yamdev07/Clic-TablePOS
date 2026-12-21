@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\RestaurantController;
 use App\Http\Controllers\Api\RestaurantSettingsController;
 use App\Http\Controllers\Api\StatsController;
 use App\Http\Controllers\Api\SupplementController;
+use App\Http\Controllers\Api\StockIngredientController;
 use App\Http\Controllers\Api\TableController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
@@ -89,6 +90,12 @@ Route::middleware(['auth:sanctum', 'active', 'tenant'])->group(function () {
     Route::get('/supplements', [SupplementController::class, 'index']);
     Route::post('/supplements', [SupplementController::class, 'store']);
     Route::delete('/supplements/{supplement}', [SupplementController::class, 'destroy']);
+
+    // Stock (administrateur et gérant)
+    Route::get('/stock/ingredients', [StockIngredientController::class, 'index']);
+    Route::post('/stock/ingredients', [StockIngredientController::class, 'store']);
+    Route::match(['put', 'patch'], '/stock/ingredients/{ingredient}', [StockIngredientController::class, 'update']);
+    Route::delete('/stock/ingredients/{ingredient}', [StockIngredientController::class, 'destroy']);
 
     // Orders
     Route::get('/orders', [OrderController::class, 'index']);

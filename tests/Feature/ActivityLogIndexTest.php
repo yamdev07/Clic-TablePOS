@@ -111,8 +111,7 @@ class ActivityLogIndexTest extends TestCase
         $this->assertSame(3, $counts['operational']);
         $this->assertSame(3, $counts['audit']);
         $this->assertEquals(
-            ['Paiements' => 2, 'Commandes' => 1, 'Tables' => 0, 'Menu' => 1, 'Paramètres' => 1, 'Connexions' => 0, 'Utilisateurs' => 1],
-            $counts['categories']
+            ['Paiements' => 2, 'Commandes' => 1, 'Tables' => 0, 'Menu' => 1, 'Stock' => 0, 'Paramètres' => 1, 'Connexions' => 0, 'Utilisateurs' => 1],            $counts['categories']
         );
 
         $filtered = $this->getJson('/api/logs?category=Paiements')->assertOk();
