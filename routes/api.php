@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PaymentNumberController;
 use App\Http\Controllers\Api\PaymentsHistoryController;
 use App\Http\Controllers\Api\PlatformController;
+use App\Http\Controllers\Api\PlatformUserController;
 use App\Http\Controllers\Api\ReceiptController;
 use App\Http\Controllers\Api\RestaurantController;
 use App\Http\Controllers\Api\RestaurantSettingsController;
@@ -39,6 +40,7 @@ Route::middleware(['auth:sanctum', 'active'])->get('/me', [AuthController::class
 // Administration de la plateforme SaaS (super_admin uniquement)
 Route::middleware(['auth:sanctum', 'active', 'super_admin'])->prefix('platform')->group(function () {
     Route::get('/stats', [PlatformController::class, 'stats']);
+    Route::get('/users', [PlatformUserController::class, 'index']);
     Route::get('/restaurants', [PlatformController::class, 'index']);
     Route::get('/restaurants/{restaurant}', [PlatformController::class, 'show']);
     Route::patch('/restaurants/{restaurant}', [PlatformController::class, 'update']);
