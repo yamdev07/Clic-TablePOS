@@ -26,11 +26,11 @@ class PlatformUserController extends Controller
             ->orWhereNotNull('blocked_at')
             ->orWhereHas('restaurant', $suspended));
         $active = fn ($q) => $q->where('is_active', true)->whereNull('blocked_at')->whereDoesntHave('restaurant', $suspended);
-        $platform = fn ($q) => $q->where('role', 'super_admin');
+        $platform = fn ($q) => $q->whereIn('role', ['super_admin', 'sous_admin']);
         $filters = ['active' => $active, 'blocked' => $blocked, 'platform' => $platform];
 
         $users = User::query()
-            ->select('id', 'restaurant_id', 'name', 'email', 'role', 'is_active', 'last_login_at', 'blocked_at', 'blocked_reason', 'platform_note')
+            ->select('id', 'restaurant_id', 'name', 'email', 'role', 'is_active', 'last_login_at', 'blocked_at', 'blocked_reason', 'platform_note', 'previous_role', 'promoted_at')
             ->with('restaurant:id,name,status')
             ->when($request->status, fn ($q, $status) => $filters[$status]($q))
             ->when($request->search, function ($q, $search) {
@@ -39,7 +39,7 @@ class PlatformUserController extends Controller
                     ->orWhereRaw('lower(email) like ?', [$like])
                     ->orWhereHas('restaurant', fn ($r) => $r->whereRaw('lower(name) like ?', [$like])));
             })
-            ->orderByRaw("case when role = 'super_admin' then 0 else 1 end")
+            ->orderByRaw("case role when 'super_admin' then 0 when 'sous_admin' then 1 else 2 end")
             ->orderBy('name')
             ->paginate(25);
         $users->getCollection()->each->makeVisible('platform_note');
@@ -76,6 +76,8 @@ class PlatformUserController extends Controller
     {
         $user = User::findOrFail($id);
         abort_if($user->isSuperAdmin(), 422, 'Le compte Super Administrateur est protégé.');
+        $this->guardTarget($request, $user);
+        abort_if($request->filled('password') && ! $request->user()->isSuperAdmin(), 403, 'Seul le Super Administrateur réinitialise un mot de passe.');
 
         $data = $request->validate([
             'name' => 'required|string|max:255',
@@ -107,12 +109,19 @@ class PlatformUserController extends Controller
         return response()->json(['message' => 'Compte mis à jour']);
     }
 
+    private function guardTarget(Request $request, User $user): void
+    {
+        abort_if(in_array($user->role, ['super_admin', 'sous_admin'], true) && ! $request->user()->isSuperAdmin(),
+            403, 'Réservé au Super Administrateur.');
+    }
+
     // Pas de route model binding : il ne chercherait que dans le restaurant du compte connecté.
     public function block(Request $request, string $id)
     {
         $data = $request->validate(['reason' => 'nullable|string|max:255']);
         $user = User::findOrFail($id);
         abort_if($user->isSuperAdmin(), 422, 'Le Super Administrateur ne peut pas être bloqué.');
+        $this->guardTarget($request, $user);
 
         if (! $user->blocked_at) {
             $reason = ($data['reason'] ?? null) ?: 'Suspension administrative par la plateforme.';
@@ -127,6 +136,7 @@ class PlatformUserController extends Controller
     public function unblock(Request $request, string $id)
     {
         $user = User::findOrFail($id);
+        $this->guardTarget($request, $user);
 
         if ($user->blocked_at) {
             $user->forceFill(['blocked_at' => null, 'blocked_reason' => null, 'blocked_by' => null])->save();

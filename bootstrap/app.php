@@ -29,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureAccountIsActive::class,
             'tenant' => EnsureTenantUser::class,
             'super_admin' => EnsureSuperAdmin::class,
+            'platform' => \App\Http\Middleware\EnsurePlatformUser::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

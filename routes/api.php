@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\PaymentNumberController;
 use App\Http\Controllers\Api\PaymentsHistoryController;
 use App\Http\Controllers\Api\PlatformController;
 use App\Http\Controllers\Api\PlatformUserController;
+use App\Http\Controllers\Api\PlatformTeamController;
 use App\Http\Controllers\Api\ReceiptController;
 use App\Http\Controllers\Api\RestaurantController;
 use App\Http\Controllers\Api\RestaurantSettingsController;
@@ -38,14 +39,19 @@ Route::middleware('auth:sanctum')->post('/logout', [AuthController::class, 'logo
 Route::middleware(['auth:sanctum', 'active'])->get('/me', [AuthController::class, 'me']);
 
 // Administration de la plateforme SaaS (super_admin uniquement)
-Route::middleware(['auth:sanctum', 'active', 'super_admin'])->prefix('platform')->group(function () {
+Route::middleware(['auth:sanctum', 'active', 'platform'])->prefix('platform')->group(function () {
     Route::get('/stats', [PlatformController::class, 'stats']);
     Route::get('/users', [PlatformUserController::class, 'index']);
     Route::post('/users', [PlatformUserController::class, 'store']);
     Route::patch('/users/{id}', [PlatformUserController::class, 'update']);
     Route::patch('/users/{id}/block', [PlatformUserController::class, 'block']);
     Route::patch('/users/{id}/unblock', [PlatformUserController::class, 'unblock']);
-    Route::get('/logs', [PlatformController::class, 'logs']);
+    Route::middleware('super_admin')->group(function () {
+        Route::get('/logs', [PlatformController::class, 'logs']);
+        Route::post('/team', [PlatformTeamController::class, 'store']);
+        Route::post('/team/{id}', [PlatformTeamController::class, 'appoint']);
+        Route::delete('/team/{id}', [PlatformTeamController::class, 'revoke']);
+    });
     Route::post('/restaurants', [PlatformController::class, 'store']);
     Route::get('/restaurants', [PlatformController::class, 'index']);
     Route::get('/restaurants/{restaurant}', [PlatformController::class, 'show']);
