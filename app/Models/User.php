@@ -22,7 +22,7 @@ class User extends Authenticatable
         'role', 'permissions', 'is_active', 'avatar', 'phone', 'last_login_at',
     ];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'platform_note'];
 
     protected $casts = [
         'permissions' => 'array',

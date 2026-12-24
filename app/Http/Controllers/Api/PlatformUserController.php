@@ -4,8 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\PlatformLog;
+use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 /** Comptes de toute la plateforme (super_admin uniquement). */
 class PlatformUserController extends Controller
@@ -26,7 +30,7 @@ class PlatformUserController extends Controller
         $filters = ['active' => $active, 'blocked' => $blocked, 'platform' => $platform];
 
         $users = User::query()
-            ->select('id', 'restaurant_id', 'name', 'email', 'role', 'is_active', 'last_login_at', 'blocked_at', 'blocked_reason')
+            ->select('id', 'restaurant_id', 'name', 'email', 'role', 'is_active', 'last_login_at', 'blocked_at', 'blocked_reason', 'platform_note')
             ->with('restaurant:id,name,status')
             ->when($request->status, fn ($q, $status) => $filters[$status]($q))
             ->when($request->search, function ($q, $search) {
@@ -38,9 +42,11 @@ class PlatformUserController extends Controller
             ->orderByRaw("case when role = 'super_admin' then 0 else 1 end")
             ->orderBy('name')
             ->paginate(25);
+        $users->getCollection()->each->makeVisible('platform_note');
 
         return response()->json([
             'users' => $users,
+            'restaurants' => Restaurant::orderBy('name')->get(['id', 'name']),
             'counts' => [
                 'total' => User::count(),
                 'active' => $active(User::query())->count(),
@@ -48,6 +54,57 @@ class PlatformUserController extends Controller
                 'platform' => $platform(User::query())->count(),
             ],
         ]);
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email',
+            'password' => 'required|string|min:6',
+            'role' => 'required|in:admin,manager,waiter,kitchen,cashier',
+            'restaurant_id' => 'required|exists:restaurants,id',
+        ]);
+
+        $user = User::create([...$data, 'id' => (string) Str::uuid(), 'password' => Hash::make($data['password']), 'is_active' => true]);
+        PlatformLog::record($request, 'user.created', 'user', $user->id, $user->name, "Compte créé ({$user->email})");
+
+        return response()->json(['id' => $user->id], 201);
+    }
+
+    public function update(Request $request, string $id)
+    {
+        $user = User::findOrFail($id);
+        abort_if($user->isSuperAdmin(), 422, 'Le compte Super Administrateur est protégé.');
+
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'password' => 'nullable|string|min:6',
+            'platform_note' => 'nullable|string|max:1000',
+        ]);
+
+        $user->forceFill([
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'platform_note' => $data['platform_note'] ?? null,
+        ]);
+
+        $newPassword = ! empty($data['password']);
+        if ($newPassword) {
+            $user->password = Hash::make($data['password']);
+        }
+
+        if ($user->isDirty()) {
+            $user->save();
+            if ($newPassword) {
+                $user->tokens()->delete();
+            }
+            PlatformLog::record($request, $newPassword ? 'user.password_reset' : 'user.updated', 'user', $user->id, $user->name,
+                $newPassword ? 'Mot de passe réinitialisé' : 'Informations ou note mises à jour');
+        }
+
+        return response()->json(['message' => 'Compte mis à jour']);
     }
 
     // Pas de route model binding : il ne chercherait que dans le restaurant du compte connecté.
