@@ -6,7 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\PlatformLog;
 use App\Models\Restaurant;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 
 /**
  * Administration de la plateforme SaaS (super_admin uniquement).
@@ -39,7 +45,8 @@ class PlatformController extends Controller
         ]);
 
         $restaurants = Restaurant::query()
-            ->select('id', 'name', 'slug', 'email', 'phone', 'status', 'trial_ends_at', 'created_at')
+            ->select('id', 'name', 'slug', 'email', 'phone', 'status', 'trial_ends_at', 'created_at', 'address', 'suspended_reason', 'platform_note')
+            ->with(['users' => fn ($q) => $q->where('role', 'admin')->orderBy('created_at')->select('id', 'restaurant_id', 'name')])
             ->withCount(['users', 'tables', 'orders'])
             ->when($request->status, fn ($q, $status) => $q->where('status', $status))
             ->when($request->search, function ($q, $search) {
@@ -49,6 +56,7 @@ class PlatformController extends Controller
             })
             ->orderByDesc('created_at')
             ->paginate(25);
+        $restaurants->getCollection()->each->makeVisible(['suspended_reason', 'platform_note']);
 
         return response()->json($restaurants);
     }
@@ -70,14 +78,30 @@ class PlatformController extends Controller
         $data = $request->validate([
             'status' => 'sometimes|in:active,trial,suspended',
             'trial_ends_at' => 'sometimes|nullable|date',
+            'reason' => 'nullable|string|max:255',
+            'platform_note' => 'sometimes|nullable|string|max:1000',
         ]);
 
         $oldStatus = $restaurant->status;
-        $restaurant->update($data);
+        $restaurant->fill(Arr::only($data, ['status', 'trial_ends_at']));
+        if (array_key_exists('platform_note', $data)) {
+            $restaurant->platform_note = $data['platform_note'];
+        }
+        if ($restaurant->status !== 'suspended') {
+            $restaurant->suspended_reason = null;
+        } elseif ($oldStatus !== 'suspended') {
+            $restaurant->suspended_reason = ($data['reason'] ?? null) ?: 'Suspension administrative par la plateforme.';
+        }
+        $noteChanged = $restaurant->isDirty('platform_note');
+        $restaurant->save();
+
+        if ($noteChanged) {
+            PlatformLog::record($request, 'restaurant.note_updated', 'restaurant', $restaurant->id, $restaurant->name, 'Note interne mise à jour');
+        }
 
         if ($restaurant->status !== $oldStatus) {
             [$action, $label] = match ($restaurant->status) {
-                'suspended' => ['restaurant.suspended', 'Restaurant suspendu'],
+                'suspended' => ['restaurant.suspended', 'Restaurant suspendu. Motif : '.$restaurant->suspended_reason],
                 'active' => ['restaurant.activated', 'Restaurant activé'],
                 default => ['restaurant.trial', 'Restaurant remis en essai'],
             };
@@ -90,6 +114,46 @@ class PlatformController extends Controller
         }
 
         return response()->json($restaurant->only(['id', 'name', 'status', 'trial_ends_at']));
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'restaurant_name' => 'required|string|max:255',
+            'phone' => 'nullable|string|max:30',
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email|unique:restaurants,email',
+            'password' => ['required', Password::min(8)->mixedCase()->numbers()],
+        ]);
+
+        $restaurant = DB::transaction(function () use ($data) {
+            $restaurant = Restaurant::create([
+                'id' => (string) Str::uuid(),
+                'name' => $data['restaurant_name'],
+                'slug' => Restaurant::uniqueSlug($data['restaurant_name']),
+                'email' => $data['email'],
+                'phone' => $data['phone'] ?? null,
+                'status' => 'trial',
+                'trial_ends_at' => now()->addDays(Restaurant::TRIAL_DAYS),
+                'timezone' => 'Africa/Porto-Novo',
+                'currency' => 'XOF',
+            ]);
+            User::create([
+                'id' => (string) Str::uuid(),
+                'restaurant_id' => $restaurant->id,
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'password' => Hash::make($data['password']),
+                'role' => 'admin',
+                'is_active' => true,
+            ]);
+
+            return $restaurant;
+        });
+
+        PlatformLog::record($request, 'restaurant.created', 'restaurant', $restaurant->id, $restaurant->name, 'Restaurant créé avec son administrateur');
+
+        return response()->json(['id' => $restaurant->id], 201);
     }
 
     public function logs(Request $request)

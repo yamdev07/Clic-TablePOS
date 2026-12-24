@@ -46,6 +46,7 @@ Route::middleware(['auth:sanctum', 'active', 'super_admin'])->prefix('platform')
     Route::patch('/users/{id}/block', [PlatformUserController::class, 'block']);
     Route::patch('/users/{id}/unblock', [PlatformUserController::class, 'unblock']);
     Route::get('/logs', [PlatformController::class, 'logs']);
+    Route::post('/restaurants', [PlatformController::class, 'store']);
     Route::get('/restaurants', [PlatformController::class, 'index']);
     Route::get('/restaurants/{restaurant}', [PlatformController::class, 'show']);
     Route::patch('/restaurants/{restaurant}', [PlatformController::class, 'update']);

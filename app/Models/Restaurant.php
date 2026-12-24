@@ -21,6 +21,8 @@ class Restaurant extends Model
         'currency', 'timezone', 'settings', 'payment_gateways', 'status', 'trial_ends_at',
     ];
 
+    protected $hidden = ['suspended_reason', 'platform_note'];
+
     protected $casts = [
         'settings' => 'array',
         'payment_gateways' => 'array',
