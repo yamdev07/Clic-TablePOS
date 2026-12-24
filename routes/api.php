@@ -41,6 +41,7 @@ Route::middleware(['auth:sanctum', 'active'])->get('/me', [AuthController::class
 Route::middleware(['auth:sanctum', 'active', 'super_admin'])->prefix('platform')->group(function () {
     Route::get('/stats', [PlatformController::class, 'stats']);
     Route::get('/users', [PlatformUserController::class, 'index']);
+    Route::get('/logs', [PlatformController::class, 'logs']);
     Route::get('/restaurants', [PlatformController::class, 'index']);
     Route::get('/restaurants/{restaurant}', [PlatformController::class, 'show']);
     Route::patch('/restaurants/{restaurant}', [PlatformController::class, 'update']);

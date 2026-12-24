@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\PlatformLog;
 use App\Models\Restaurant;
 use Illuminate\Http\Request;
 
@@ -71,8 +72,45 @@ class PlatformController extends Controller
             'trial_ends_at' => 'sometimes|nullable|date',
         ]);
 
+        $oldStatus = $restaurant->status;
         $restaurant->update($data);
 
+        if ($restaurant->status !== $oldStatus) {
+            [$action, $label] = match ($restaurant->status) {
+                'suspended' => ['restaurant.suspended', 'Restaurant suspendu'],
+                'active' => ['restaurant.activated', 'Restaurant activé'],
+                default => ['restaurant.trial', 'Restaurant remis en essai'],
+            };
+            PlatformLog::record($request, $action, 'restaurant', $restaurant->id, $restaurant->name, $label);
+        }
+
+        if (isset($data['trial_ends_at'])) {
+            PlatformLog::record($request, 'restaurant.trial_extended', 'restaurant', $restaurant->id, $restaurant->name,
+                "Essai prolongé jusqu'au ".$restaurant->trial_ends_at->format('d/m/Y'));
+        }
+
         return response()->json($restaurant->only(['id', 'name', 'status', 'trial_ends_at']));
+    }
+
+    public function logs(Request $request)
+    {
+        $request->validate([
+            'type' => 'nullable|in:user,restaurant',
+            'search' => 'nullable|string|max:100',
+        ]);
+
+        $logs = PlatformLog::query()
+            ->when($request->type, fn ($q, $type) => $q->where('target_type', $type))
+            ->when($request->search, function ($q, $search) {
+                $like = '%'.mb_strtolower($search).'%';
+                $q->where(fn ($q) => $q->whereRaw('lower(target_name) like ?', [$like])
+                    ->orWhereRaw('lower(actor_name) like ?', [$like])
+                    ->orWhereRaw('lower(details) like ?', [$like]));
+            })
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate(25);
+
+        return response()->json($logs);
     }
 }
