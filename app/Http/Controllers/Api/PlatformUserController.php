@@ -21,6 +21,8 @@ class PlatformUserController extends Controller
             'search' => 'nullable|string|max:100',
         ]);
 
+        $base = fn () => User::query()->whereNull('archived_at')
+            ->whereDoesntHave('restaurant', fn ($q) => $q->whereNotNull('deleted_at'));
         $suspended = fn ($q) => $q->where('status', 'suspended');
         $blocked = fn ($q) => $q->where(fn ($q) => $q->where('is_active', false)
             ->orWhereNotNull('blocked_at')
@@ -29,7 +31,7 @@ class PlatformUserController extends Controller
         $platform = fn ($q) => $q->whereIn('role', ['super_admin', 'sous_admin']);
         $filters = ['active' => $active, 'blocked' => $blocked, 'platform' => $platform];
 
-        $users = User::query()
+        $users = $base()
             ->select('id', 'restaurant_id', 'name', 'email', 'role', 'is_active', 'last_login_at', 'blocked_at', 'blocked_reason', 'platform_note', 'previous_role', 'promoted_at')
             ->with('restaurant:id,name,status')
             ->when($request->status, fn ($q, $status) => $filters[$status]($q))
@@ -46,12 +48,12 @@ class PlatformUserController extends Controller
 
         return response()->json([
             'users' => $users,
-            'restaurants' => Restaurant::orderBy('name')->get(['id', 'name']),
+            'restaurants' => Restaurant::whereNull('deleted_at')->orderBy('name')->get(['id', 'name']),
             'counts' => [
-                'total' => User::count(),
-                'active' => $active(User::query())->count(),
-                'blocked' => $blocked(User::query())->count(),
-                'platform' => $platform(User::query())->count(),
+                'total' => $base()->count(),
+                'active' => $active($base())->count(),
+                'blocked' => $blocked($base())->count(),
+                'platform' => $platform($base())->count(),
             ],
         ]);
     }
@@ -107,6 +109,21 @@ class PlatformUserController extends Controller
         }
 
         return response()->json(['message' => 'Compte mis à jour']);
+    }
+
+    public function destroy(Request $request, string $id)
+    {
+        $user = User::whereNull('archived_at')->findOrFail($id);
+        abort_if($user->isSuperAdmin(), 422, 'Le Super Administrateur ne peut pas être supprimé.');
+        abort_if($user->role === 'admin' && ! User::where('restaurant_id', $user->restaurant_id)->where('role', 'admin')
+            ->whereNull('archived_at')->whereKeyNot($user->id)->exists(),
+            422, 'Seul administrateur de son restaurant : supprimez plutôt le restaurant.');
+
+        $user->forceFill(['archived_at' => now(), 'is_active' => false])->save();
+        $user->tokens()->delete();
+        PlatformLog::record($request, 'user.deleted', 'user', $user->id, $user->name, "Compte supprimé ({$user->email})");
+
+        return response()->json(['message' => 'Compte supprimé']);
     }
 
     private function guardTarget(Request $request, User $user): void

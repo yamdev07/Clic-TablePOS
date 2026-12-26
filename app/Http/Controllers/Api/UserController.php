@@ -23,6 +23,7 @@ class UserController extends Controller
         $this->adminOnly($request);
 
         $users = User::where('restaurant_id', $request->user()->restaurant_id)
+            ->whereNull('archived_at')
             ->orderBy('created_at', 'desc')
             ->get(['id', 'name', 'email', 'role', 'is_active', 'created_at', 'last_login_at']);
 

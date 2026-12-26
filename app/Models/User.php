@@ -37,6 +37,10 @@ class User extends Authenticatable
     /** Raison pour laquelle ce compte ne peut pas utiliser l'application, ou null s'il le peut. */
     public function accessDenialReason(): ?string
     {
+        if ($this->archived_at || $this->restaurant?->deleted_at) {
+            return 'Ce compte n\'existe plus. Contactez le support Clic&Table.';
+        }
+
         if ($this->blocked_at) {
             return 'Votre compte a été bloqué par la plateforme. Contactez le support Clic&Table.';
         }

@@ -48,6 +48,8 @@ Route::middleware(['auth:sanctum', 'active', 'platform'])->prefix('platform')->g
     Route::patch('/users/{id}/unblock', [PlatformUserController::class, 'unblock']);
     Route::middleware('super_admin')->group(function () {
         Route::get('/logs', [PlatformController::class, 'logs']);
+        Route::delete('/users/{id}', [PlatformUserController::class, 'destroy']);
+        Route::delete('/restaurants/{restaurant}', [PlatformController::class, 'destroy']);
         Route::post('/team', [PlatformTeamController::class, 'store']);
         Route::post('/team/{id}', [PlatformTeamController::class, 'appoint']);
         Route::delete('/team/{id}', [PlatformTeamController::class, 'revoke']);

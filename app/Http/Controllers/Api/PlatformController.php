@@ -23,7 +23,7 @@ class PlatformController extends Controller
 {
     public function stats()
     {
-        $byStatus = Restaurant::selectRaw('status, count(*) as total')
+        $byStatus = Restaurant::whereNull('deleted_at')->selectRaw('status, count(*) as total')
             ->groupBy('status')
             ->pluck('total', 'status');
 
@@ -32,7 +32,7 @@ class PlatformController extends Controller
             'active' => (int) ($byStatus['active'] ?? 0),
             'trial' => (int) ($byStatus['trial'] ?? 0),
             'suspended' => (int) ($byStatus['suspended'] ?? 0),
-            'trials_expired' => Restaurant::where('status', 'trial')->where('trial_ends_at', '<', now())->count(),
+            'trials_expired' => Restaurant::whereNull('deleted_at')->where('status', 'trial')->where('trial_ends_at', '<', now())->count(),
             'orders_last_30d' => Order::where('created_at', '>=', now()->subDays(30))->count(),
         ]);
     }
@@ -45,6 +45,7 @@ class PlatformController extends Controller
         ]);
 
         $restaurants = Restaurant::query()
+            ->whereNull('deleted_at')
             ->select('id', 'name', 'slug', 'email', 'phone', 'status', 'trial_ends_at', 'created_at', 'address', 'suspended_reason', 'platform_note')
             ->with(['users' => fn ($q) => $q->where('role', 'admin')->orderBy('created_at')->select('id', 'restaurant_id', 'name')])
             ->withCount(['users', 'tables', 'orders'])
@@ -154,6 +155,17 @@ class PlatformController extends Controller
         PlatformLog::record($request, 'restaurant.created', 'restaurant', $restaurant->id, $restaurant->name, 'Restaurant créé avec son administrateur');
 
         return response()->json(['id' => $restaurant->id], 201);
+    }
+
+    public function destroy(Request $request, Restaurant $restaurant)
+    {
+        abort_if($restaurant->deleted_at, 404);
+
+        $restaurant->forceFill(['deleted_at' => now()])->save();
+        User::where('restaurant_id', $restaurant->id)->get()->each(fn (User $user) => $user->tokens()->delete());
+        PlatformLog::record($request, 'restaurant.deleted', 'restaurant', $restaurant->id, $restaurant->name, 'Restaurant supprimé (archivé)');
+
+        return response()->json(['message' => 'Restaurant supprimé']);
     }
 
     public function logs(Request $request)
