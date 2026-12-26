@@ -25,7 +25,11 @@ return Application::configure(basePath: dirname(__DIR__))
             GzipResponse::class,
         ]);
 
+        // Avant la résolution des routes, qui filtre par restaurant
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\Impersonate::class);
+
         $middleware->alias([
+            'impersonate' => \App\Http\Middleware\Impersonate::class,
             'active' => EnsureAccountIsActive::class,
             'tenant' => EnsureTenantUser::class,
             'super_admin' => EnsureSuperAdmin::class,

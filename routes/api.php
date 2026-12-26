@@ -35,8 +35,8 @@ Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
 
 // Routes protégées par token (sans middleware active/tenant)
-Route::middleware('auth:sanctum')->post('/logout', [AuthController::class, 'logout']);
-Route::middleware(['auth:sanctum', 'active'])->get('/me', [AuthController::class, 'me']);
+Route::middleware(['auth:sanctum', 'impersonate'])->post('/logout', [AuthController::class, 'logout']);
+Route::middleware(['auth:sanctum', 'active', 'impersonate'])->get('/me', [AuthController::class, 'me']);
 
 // Administration de la plateforme SaaS (super_admin uniquement)
 Route::middleware(['auth:sanctum', 'active', 'platform'])->prefix('platform')->group(function () {
@@ -58,10 +58,11 @@ Route::middleware(['auth:sanctum', 'active', 'platform'])->prefix('platform')->g
     Route::get('/restaurants', [PlatformController::class, 'index']);
     Route::get('/restaurants/{restaurant}', [PlatformController::class, 'show']);
     Route::patch('/restaurants/{restaurant}', [PlatformController::class, 'update']);
+    Route::post('/restaurants/{restaurant}/impersonate', [PlatformController::class, 'impersonate']);
 });
 
 // Routes métier d'un restaurant (tenant uniquement)
-Route::middleware(['auth:sanctum', 'active', 'tenant'])->group(function () {
+Route::middleware(['auth:sanctum', 'active', 'impersonate', 'tenant'])->group(function () {
 
     // Fiche du restaurant
     Route::get('/restaurant', [RestaurantController::class, 'show']);

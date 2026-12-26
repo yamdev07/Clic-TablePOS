@@ -168,15 +168,32 @@ class PlatformController extends Controller
         return response()->json(['message' => 'Restaurant supprimé']);
     }
 
+    public function impersonate(Request $request, Restaurant $restaurant)
+    {
+        abort_if($restaurant->deleted_at, 404);
+
+        $expires = now()->addHour();
+        $token = $request->user()->createToken('impersonation', ["impersonate:{$restaurant->id}"], $expires);
+        PlatformLog::record($request, 'impersonation.started', 'restaurant', $restaurant->id, $restaurant->name, 'Entrée dans le restaurant');
+
+        return response()->json([
+            'token' => $token->plainTextToken,
+            'expires_at' => $expires->toIso8601String(),
+            'restaurant' => $restaurant->only(['id', 'name']),
+        ]);
+    }
+
     public function logs(Request $request)
     {
         $request->validate([
-            'type' => 'nullable|in:user,restaurant',
+            'type' => 'nullable|in:user,restaurant,impersonation',
             'search' => 'nullable|string|max:100',
         ]);
 
         $logs = PlatformLog::query()
-            ->when($request->type, fn ($q, $type) => $q->where('target_type', $type))
+            ->when($request->type, fn ($q, $type) => $type === 'impersonation'
+                ? $q->where('action', 'like', 'impersonation.%')
+                : $q->where('target_type', $type))
             ->when($request->search, function ($q, $search) {
                 $like = '%'.mb_strtolower($search).'%';
                 $q->where(fn ($q) => $q->whereRaw('lower(target_name) like ?', [$like])
