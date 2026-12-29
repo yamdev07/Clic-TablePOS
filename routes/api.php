@@ -96,6 +96,10 @@ Route::middleware(['auth:sanctum', 'active', 'impersonate', 'tenant'])->group(fu
     Route::put('/categories/{category}', [CategoryController::class, 'update']);
     Route::delete('/categories/{category}', [CategoryController::class, 'destroy']);
 
+    // Espaces du menu (création : admin et gérant)
+    Route::get('/menu-spaces', [\App\Http\Controllers\Api\MenuSpaceController::class, 'index']);
+    Route::post('/menu-spaces', [\App\Http\Controllers\Api\MenuSpaceController::class, 'store']);
+
     // Menu
     Route::get('/menu', [MenuController::class, 'index']);
     Route::get('/menu/{item}', [MenuController::class, 'show']);
