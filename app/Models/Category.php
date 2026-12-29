@@ -17,7 +17,7 @@ class Category extends Model
     protected $keyType = 'string';
 
     protected $fillable = [
-        'id', 'restaurant_id', 'name', 'slug', 'icon', 'color', 'display_order', 'is_active',
+              'id', 'restaurant_id', 'menu_space_id', 'name', 'slug', 'icon', 'color', 'display_order', 'is_active',
     ];
 
     public function restaurant()
