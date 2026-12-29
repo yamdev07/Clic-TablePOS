@@ -149,14 +149,18 @@ class MenuController extends Controller
         return response()->json($item, 201);
     }
 
-    public function update(Request $request, MenuItem $item)
+      public function update(Request $request, MenuItem $item)
     {
         $this->ensureMenuItemBelongsToRestaurant($request, $item);
         $this->ensureCanManageMenu($request);
 
         $request->validate([
+            'name' => 'sometimes|required|string|max:255',
+            'description' => 'sometimes|nullable|string',
+            'price' => 'sometimes|required|integer|min:0',
             'category_id' => ['sometimes', 'nullable', $this->ownCategory($request)],
             'preparation_time' => 'sometimes|integer|min:1|max:240',
+            'image' => 'sometimes|image|mimes:jpg,jpeg,png,webp|max:2048',
             'options' => 'nullable|array',
             'options.*.type' => 'required|in:required_single,optional_single,optional_multi',
             'options.*.name' => 'required|string|max:100',
@@ -165,7 +169,21 @@ class MenuController extends Controller
         ]);
 
         $old = $item->only(['name', 'price']);
-        $item->update($request->only(['name', 'price', 'category_id', 'description', 'preparation_time']));
+        $oldImage = $item->image;
+
+        $data = $request->only(['name', 'price', 'category_id', 'description', 'preparation_time']);
+
+        if ($request->hasFile('image')) {
+            $data['image'] = $request->file('image')
+                ->store("menu-items/{$item->restaurant_id}", 'public');
+        }
+
+        $item->update($data);
+
+        // L'ancienne image n'est supprimée qu'après l'enregistrement de la nouvelle
+        if (isset($data['image']) && $oldImage) {
+            Storage::disk('public')->delete($oldImage);
+        }
 
         if ($request->has('options')) {
             $this->syncOptions($request, $item, $request->input('options', []));
@@ -175,7 +193,10 @@ class MenuController extends Controller
             "Article \"{$item->name}\" modifié",
             'menu_item', $item->id, $old, $item->only(['name', 'price']));
 
-        return response()->json($item->fresh()->load('options'));
+        $fresh = $item->fresh()->load('options');
+        $fresh->setAttribute('image_url', $fresh->image ? Storage::disk('public')->url($fresh->image) : null);
+
+        return response()->json($fresh);
     }
 
     /**
