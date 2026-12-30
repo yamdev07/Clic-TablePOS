@@ -6,7 +6,7 @@ use Illuminate\Support\Str;
 
 return new class extends Migration
 {
-    private const RESTAURANT_CATEGORIES = ['Entrées', 'Plats Principaux', 'Desserts'];
+    private const RESTAURANT_CATEGORIES = ['Entrées', 'Plats Principaux', 'Desserts', 'Boissons'];
 
     private const BAR_CATEGORIES = [
         'Softs & boissons fraîches', 'Jus frais', 'Eaux', 'Bières',
@@ -36,17 +36,6 @@ return new class extends Migration
         $space = $this->space($restaurantId, 'Restaurant', 'restaurant');
 
         foreach ($orphans as $category) {
-            if ($category->slug === 'boissons') {
-                if (DB::table('menu_items')->where('category_id', $category->id)->exists()) {
-                    $bar = $this->space($restaurantId, 'Bar', 'bar');
-                    $this->ensureCategories($restaurantId, $bar, self::BAR_CATEGORIES);
-                    $this->moveDishes($category->id, $this->categoryId($bar, self::BAR_CATEGORIES[0]));
-                }
-                DB::table('categories')->where('id', $category->id)->delete();
-
-                continue;
-            }
-
             $name = $category->slug === 'grillades' ? 'Plats Principaux' : $category->name;
             $existingId = $this->categoryId($space, $name);
 

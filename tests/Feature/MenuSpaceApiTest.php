@@ -31,7 +31,7 @@ class MenuSpaceApiTest extends TestCase
 
         $this->postJson('/api/menu-spaces', ['name' => 'Restaurant', 'type' => 'restaurant'])
             ->assertCreated()
-            ->assertJsonCount(3, 'categories');
+            ->assertJsonCount(4, 'categories');
 
         $this->postJson('/api/menu-spaces', ['name' => 'Bar', 'type' => 'bar'])
             ->assertCreated()
@@ -39,7 +39,7 @@ class MenuSpaceApiTest extends TestCase
 
         $this->postJson('/api/menu-spaces', ['name' => 'Terrasse', 'type' => 'other'])
             ->assertCreated()
-            ->assertJsonCount(21, 'categories');
+            ->assertJsonCount(22, 'categories');
     }
 
     public function test_a_waiter_cannot_create_a_space(): void

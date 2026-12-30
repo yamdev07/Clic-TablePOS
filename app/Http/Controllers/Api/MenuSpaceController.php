@@ -13,7 +13,7 @@ use Illuminate\Validation\Rule;
 
 class MenuSpaceController extends Controller
 {
-    private const RESTAURANT_CATEGORIES = ['Entrées', 'Plats Principaux', 'Desserts'];
+    private const RESTAURANT_CATEGORIES = ['Entrées', 'Plats Principaux', 'Desserts', 'Boissons'];
 
     private const BAR_CATEGORIES = [
         'Softs & boissons fraîches', 'Jus frais', 'Eaux', 'Bières',
