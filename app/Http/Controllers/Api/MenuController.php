@@ -88,7 +88,7 @@ class MenuController extends Controller
         }])
             ->where('restaurant_id', $restaurantId)
             ->where('is_active', true)
-            ->select('id', 'restaurant_id', 'name', 'slug', 'icon', 'color', 'display_order')
+           ->select('id', 'restaurant_id', 'menu_space_id', 'name', 'slug', 'icon', 'color', 'display_order')
             ->orderBy('display_order')
             ->get();
 
