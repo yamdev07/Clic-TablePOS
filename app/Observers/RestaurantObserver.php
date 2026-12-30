@@ -30,7 +30,6 @@ class RestaurantObserver
 
     public function created(Restaurant $restaurant): void
     {
-        $this->ensureDefaultCategories($restaurant);
         $this->ensureRequiredSpiceOptionsForRestaurant($restaurant);
     }
 

@@ -48,6 +48,7 @@ class OrderItemOptionsTest extends TestCase
         parent::setUp();
 
         $this->restaurant = Restaurant::factory()->create();
+        (new \App\Observers\RestaurantObserver)->ensureDefaultCategories($this->restaurant);
         $this->table = Table::factory()->create([
             'restaurant_id' => $this->restaurant->id,
             'status' => 'occupied',

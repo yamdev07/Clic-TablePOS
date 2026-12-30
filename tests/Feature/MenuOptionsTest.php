@@ -30,6 +30,7 @@ class MenuOptionsTest extends TestCase
         parent::setUp();
 
         $this->restaurant = Restaurant::factory()->create();
+        (new \App\Observers\RestaurantObserver)->ensureDefaultCategories($this->restaurant);
 
         $this->platsPrincipaux = Category::where('restaurant_id', $this->restaurant->id)
             ->where('slug', 'plats-principaux')

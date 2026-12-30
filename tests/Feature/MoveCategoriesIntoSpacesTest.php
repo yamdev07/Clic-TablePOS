@@ -29,6 +29,7 @@ class MoveCategoriesIntoSpacesTest extends TestCase
     public function test_grills_and_drinks_are_moved_without_losing_a_dish(): void
     {
         $restaurant = Restaurant::factory()->create();
+        (new \App\Observers\RestaurantObserver)->ensureDefaultCategories($restaurant);
         $grill = $this->dishIn($restaurant, 'grillades');
         $drink = $this->dishIn($restaurant, 'boissons');
 
@@ -44,6 +45,7 @@ class MoveCategoriesIntoSpacesTest extends TestCase
     public function test_without_drinks_no_bar_is_created(): void
     {
         $restaurant = Restaurant::factory()->create();
+        (new \App\Observers\RestaurantObserver)->ensureDefaultCategories($restaurant);
 
         $this->migrateData();
 
@@ -57,6 +59,7 @@ class MoveCategoriesIntoSpacesTest extends TestCase
     public function test_running_it_twice_changes_nothing(): void
     {
         $restaurant = Restaurant::factory()->create();
+        (new \App\Observers\RestaurantObserver)->ensureDefaultCategories($restaurant);
         $this->dishIn($restaurant, 'boissons');
 
         $this->migrateData();
