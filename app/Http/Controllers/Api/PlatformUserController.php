@@ -21,8 +21,12 @@ class PlatformUserController extends Controller
             'search' => 'nullable|string|max:100',
         ]);
 
+               // Un Sous-Admin ne voit pas les autres sous-admins (mais voit son propre compte)
         $base = fn () => User::query()->whereNull('archived_at')
-            ->whereDoesntHave('restaurant', fn ($q) => $q->whereNotNull('deleted_at'));
+            ->whereDoesntHave('restaurant', fn ($q) => $q->whereNotNull('deleted_at'))
+            ->when(! $request->user()->isSuperAdmin(), fn ($q) => $q->where(
+                fn ($q) => $q->where('role', '!=', 'sous_admin')->orWhere('id', $request->user()->id)
+            ));
         $suspended = fn ($q) => $q->where('status', 'suspended');
         $blocked = fn ($q) => $q->where(fn ($q) => $q->where('is_active', false)
             ->orWhereNotNull('blocked_at')
